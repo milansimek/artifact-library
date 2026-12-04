@@ -1,6 +1,6 @@
 # Install the Artifact Library CLI (artifact.exe) on Windows.
 #
-#   irm https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/milansimek/artifact-library/main/install.ps1 | iex
 #
 # Environment:
 #   ARTIFACT_VERSION      release to install, e.g. 0.4.0 (default: latest)
@@ -8,7 +8,7 @@
 #   ARTIFACT_BASE_URL     where the release files live (default: the GitHub release)
 # The download is verified against the release's SHA256SUMS before it is installed.
 $ErrorActionPreference = 'Stop'
-$Repo = 'plugincompany/artifact-library'
+$Repo = 'milansimek/artifact-library'
 $Version = if ($env:ARTIFACT_VERSION) { $env:ARTIFACT_VERSION } else { 'latest' }
 $Dest = if ($env:ARTIFACT_INSTALL_DIR) { $env:ARTIFACT_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\artifact' }
 

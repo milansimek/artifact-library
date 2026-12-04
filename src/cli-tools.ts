@@ -9,7 +9,7 @@ import { normalizeServer } from './client.js';
 import { bundledSkill } from './bundled-skill.js';
 
 const exec = promisify(execFile);
-export const DEFAULT_IMAGE = 'ghcr.io/plugincompany/artifact-library';
+export const DEFAULT_IMAGE = 'ghcr.io/milansimek/artifact-library';
 export function deploymentCompose() {
   return `services:\n  artifacts:\n    image: \${ARTIFACT_IMAGE:-${DEFAULT_IMAGE}:${APP_VERSION}}\n    restart: unless-stopped\n    init: true\n    ports:\n      - "\${BIND_ADDRESS:-0.0.0.0}:\${PORT:-3010}:3000"\n    environment:\n      HOST: "0.0.0.0"\n      PORT: "3000"\n      DATA_DIR: /data\n      PUBLIC_BASE_URL: "\${PUBLIC_BASE_URL:?Set PUBLIC_BASE_URL in .env}"\n      PREVIEWS: "true"\n    shm_size: 256mb\n    volumes:\n      - artifact-data:/data\n    stop_grace_period: 30s\n\nvolumes:\n  artifact-data:\n`;
 }

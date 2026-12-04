@@ -1,5 +1,5 @@
 {
-  "name": "@plugincompany/artifact-library",
+  "name": "@milansimek/artifact-library",
   "version": "0.18.2",
   "description": "Self-hosted library for HTML artifacts made by people and AI agents: stable links, immutable versions, server-side previews and on-page feedback agents can read.",
   "keywords": [
@@ -15,16 +15,16 @@
     "self-hosted",
     "cli"
   ],
-  "homepage": "https://github.com/plugincompany/artifact-library#readme",
+  "homepage": "https://github.com/milansimek/artifact-library#readme",
   "bugs": {
-    "url": "https://github.com/plugincompany/artifact-library/issues"
+    "url": "https://github.com/milansimek/artifact-library/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/plugincompany/artifact-library.git"
+    "url": "git+https://github.com/milansimek/artifact-library.git"
   },
   "license": "MIT",
-  "author": "Plugin Company",
+  "author": "Milan Simek",
   "type": "module",
   "engines": {
     "node": ">=22"

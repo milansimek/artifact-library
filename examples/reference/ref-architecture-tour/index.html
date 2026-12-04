@@ -177,7 +177,7 @@
           <pre data-copy><span class="c"># compose.yaml (excerpt)</span>
 services:
   artifacts:
-    image: <span class="s">${ARTIFACT_IMAGE:-ghcr.io/plugincompany/artifact-library:0.4.0}</span>
+    image: <span class="s">${ARTIFACT_IMAGE:-ghcr.io/milansimek/artifact-library:0.4.0}</span>
     ports: [<span class="s">"${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000"</span>]
     environment:
       DATA_DIR: /data

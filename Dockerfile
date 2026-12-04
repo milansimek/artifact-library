@@ -40,10 +40,10 @@ FROM deps AS slim
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Artifact Library (slim)" \
       org.opencontainers.image.description="Self-hosted library for HTML artifacts with stable links, immutable versions and on-page feedback. Slim image: no server-side previews." \
-      org.opencontainers.image.source="https://github.com/plugincompany/artifact-library" \
-      org.opencontainers.image.url="https://github.com/plugincompany/artifact-library" \
+      org.opencontainers.image.source="https://github.com/milansimek/artifact-library" \
+      org.opencontainers.image.url="https://github.com/milansimek/artifact-library" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.vendor="Plugin Company" \
+      org.opencontainers.image.vendor="Milan Simek" \
       org.opencontainers.image.version="${VERSION}"
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/data PREVIEWS=false
 COPY --from=build /app/dist ./dist
@@ -61,10 +61,10 @@ FROM browsers AS full
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Artifact Library" \
       org.opencontainers.image.description="Self-hosted library for HTML artifacts with stable links, immutable versions, server-side previews and on-page feedback agents can read." \
-      org.opencontainers.image.source="https://github.com/plugincompany/artifact-library" \
-      org.opencontainers.image.url="https://github.com/plugincompany/artifact-library" \
+      org.opencontainers.image.source="https://github.com/milansimek/artifact-library" \
+      org.opencontainers.image.url="https://github.com/milansimek/artifact-library" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.vendor="Plugin Company" \
+      org.opencontainers.image.vendor="Milan Simek" \
       org.opencontainers.image.version="${VERSION}"
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/data PLAYWRIGHT_BROWSERS_PATH=/opt/playwright
 COPY --from=build /app/dist ./dist

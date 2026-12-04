@@ -22,7 +22,7 @@ window.RESULTS = {
     by: "Claude Code · implementation agent",
     for: "The reader who asked for the theme",
     commit: "60a0e84",
-    commitUrl: "https://github.com/PluginCompany/artifact-library/commit/60a0e84",
+    commitUrl: "https://github.com/milansimek/artifact-library/commit/60a0e84",
     branch: "public-main",
     date: "9 Oct 2026",
     status: "Done, one caveat",

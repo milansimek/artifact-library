@@ -19,7 +19,7 @@ window.REVIEW = {
     task: "Build the artifact library homepage (grid and list views, search, sorting, time filter, pagination) and the injected version toolbar (version switcher, copy links, download, collapse, new-version notice), plus readable missing and archived pages.",
     agent: "Claude Code · implementation agent",
     reviewer: "Claude Code · review agent",
-    repo: "plugincompany/artifact-library",
+    repo: "milansimek/artifact-library",
     branch: "public-launch",
     buildLabel: "Release",
     commit: "0.4.0",

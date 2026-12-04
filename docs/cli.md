@@ -5,11 +5,11 @@ The `artifact` command publishes folders as artifacts, finds and downloads them,
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.sh | sh   # Linux, macOS
-irm https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.ps1 | iex        # Windows PowerShell
+curl -fsSL https://raw.githubusercontent.com/milansimek/artifact-library/main/install.sh | sh   # Linux, macOS
+irm https://raw.githubusercontent.com/milansimek/artifact-library/main/install.ps1 | iex        # Windows PowerShell
 ```
 
-The installers pick the right binary (x64/arm64; glibc or musl on Linux), verify it against `SHA256SUMS` and install to `~/.local/bin` (Windows: `%LOCALAPPDATA%\Programs\artifact`). Set `ARTIFACT_VERSION` for a specific release or `ARTIFACT_INSTALL_DIR` for another folder. Binaries are also attached to every [GitHub release](https://github.com/plugincompany/artifact-library/releases). No Node.js or Bun is needed to run them.
+The installers pick the right binary (x64/arm64; glibc or musl on Linux), verify it against `SHA256SUMS` and install to `~/.local/bin` (Windows: `%LOCALAPPDATA%\Programs\artifact`). Set `ARTIFACT_VERSION` for a specific release or `ARTIFACT_INSTALL_DIR` for another folder. Binaries are also attached to every [GitHub release](https://github.com/milansimek/artifact-library/releases). No Node.js or Bun is needed to run them.
 
 ## Connect
 

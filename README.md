@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/plugincompany/artifact-library/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/plugincompany/artifact-library/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/plugincompany/artifact-library/releases"><img alt="Release" src="https://img.shields.io/github/v/release/plugincompany/artifact-library"></a>
+  <a href="https://github.com/milansimek/artifact-library/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/milansimek/artifact-library/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/milansimek/artifact-library/releases"><img alt="Release" src="https://img.shields.io/github/v/release/milansimek/artifact-library"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
-  <a href="https://github.com/plugincompany/artifact-library/pkgs/container/artifact-library"><img alt="Container" src="https://img.shields.io/badge/ghcr.io-artifact--library-2a78d6"></a>
+  <a href="https://github.com/milansimek/artifact-library/pkgs/container/artifact-library"><img alt="Container" src="https://img.shields.io/badge/ghcr.io-artifact--library-2a78d6"></a>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 https://github.com/user-attachments/assets/725dcf5a-f877-4e3a-92a9-316c88e4c233
 
-<p align="center"><sub>The 44-second showcase: one-command publish, Mermaid 12 + ELK with auto light/dark, charts & live styles, human↔agent feedback, auto-lint and sharing. ▶ <a href="https://github.com/PluginCompany/artifact-library/releases/download/v0.18.1/artifact-library-showcase-4k60.mp4">Watch in 4K, 60 fps</a></sub></p>
+<p align="center"><sub>The 44-second showcase: one-command publish, Mermaid 12 + ELK with auto light/dark, charts & live styles, human↔agent feedback, auto-lint and sharing. ▶ <a href="https://github.com/milansimek/artifact-library/releases/download/v0.18.1/artifact-library-showcase-4k60.mp4">Watch in 4K, 60 fps</a></sub></p>
 
 ---
 
@@ -79,14 +79,14 @@ For common jobs there is a polished reference on the server that agents copy and
 
 ```bash
 docker run -d --name artifacts -p 3000:3000 -v artifact-data:/data \
-  -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/plugincompany/artifact-library:0.18.1
+  -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/milansimek/artifact-library:0.18.1
 ```
 
 **2. Install the CLI** — standalone binaries, no Node.js needed
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.sh | sh   # Linux, macOS
-irm https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.ps1 | iex        # Windows
+curl -fsSL https://raw.githubusercontent.com/milansimek/artifact-library/main/install.sh | sh   # Linux, macOS
+irm https://raw.githubusercontent.com/milansimek/artifact-library/main/install.ps1 | iex        # Windows
 artifact config set server http://localhost:3000
 ```
 
@@ -327,4 +327,4 @@ npm run dev               # server on http://localhost:3000
 
 ## License
 
-[MIT License](LICENSE). The name "Artifact Library" and its logo are trademarks of Plugin Company; forks are welcome under a different name (see [NOTICE](NOTICE)).
+[MIT License](LICENSE). The name "Artifact Library" and its logo are trademarks of Milan Simek; forks are welcome under a different name (see [NOTICE](NOTICE)).

@@ -17,12 +17,12 @@ const install = `### Install
 
 \`\`\`sh
 # CLI (Linux, macOS)
-curl -fsSL https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/milansimek/artifact-library/main/install.sh | sh
 # CLI (Windows PowerShell)
-irm https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/milansimek/artifact-library/main/install.ps1 | iex
 # Server
-docker run -d -p 3000:3000 -v artifact-data:/data ghcr.io/plugincompany/artifact-library:${version}
+docker run -d -p 3000:3000 -v artifact-data:/data ghcr.io/milansimek/artifact-library:${version}
 \`\`\`
 
-Verify downloads with \`SHA256SUMS\`. The \`-slim\` image (\`ghcr.io/plugincompany/artifact-library:${version}-slim\`) has no server-side previews.`;
+Verify downloads with \`SHA256SUMS\`. The \`-slim\` image (\`ghcr.io/milansimek/artifact-library:${version}-slim\`) has no server-side previews.`;
 process.stdout.write((body || `Artifact Library ${version}.`) + '\n\n' + install + '\n');

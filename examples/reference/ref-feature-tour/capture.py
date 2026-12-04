@@ -174,7 +174,7 @@ def shots():
         "t_json": terminal("Codex — ~/projects/artifact-library", [("artifact search review --json", search)]) | {"targets": {"cmd": "text:.cmd|--json", "slug": 'text:#out div|"slug"'}},
         "t_agents": terminal("~", [("artifact skill install --agent claude,codex,opencode", skill), ("claude mcp add artifact -- artifact mcp", ""),
                                ("codex mcp add artifact -- artifact mcp", "")]) | {"targets": {"skill": "text:.cmd|skill install", "mcp": "text:.cmd|claude mcp", "codex": "text:.cmd|codex mcp"}},
-        "t_server": terminal("~/servers", [("docker run -d -p 3000:3000 -v artifacts:/data ghcr.io/plugincompany/artifact-library", ""),
+        "t_server": terminal("~/servers", [("docker run -d -p 3000:3000 -v artifacts:/data ghcr.io/milansimek/artifact-library", ""),
                                (f"artifact server init --directory ./artifact-server --port {port} --public-url https://artifacts.example.com", init)]) | {"targets": {
             "docker": "text:.cmd|docker run", "init": "text:.cmd|server init"}},
         "t_manage": terminal("~", [("artifact archive login-review", archive), ("artifact restore login-review", restore), ("artifact purge login-review --yes", purge),

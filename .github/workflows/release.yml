@@ -2,8 +2,8 @@ name: Release
 
 # Push a tag such as v0.4.0 (matching package.json) to publish:
 #   - CLI executables for 8 platforms, SHA256SUMS, the skill archive and installers → GitHub Release
-#   - ghcr.io/plugincompany/artifact-library:<version> (+ :<major.minor>, :latest) and -slim variants, amd64 + arm64
-#   - @plugincompany/artifact-library on npm, only when the NPM_TOKEN secret exists
+#   - ghcr.io/milansimek/artifact-library:<version> (+ :<major.minor>, :latest) and -slim variants, amd64 + arm64
+#   - @milansimek/artifact-library on npm, only when the NPM_TOKEN secret exists
 on:
   push:
     tags: ['v*.*.*']
@@ -18,7 +18,7 @@ permissions:
 
 env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
-  IMAGE: ghcr.io/plugincompany/artifact-library  # lowercase: image names may not contain capitals
+  IMAGE: ghcr.io/milansimek/artifact-library  # lowercase: image names may not contain capitals
 
 jobs:
   verify:

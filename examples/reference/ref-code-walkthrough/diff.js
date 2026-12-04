@@ -1268,7 +1268,7 @@ window.DIFF = {
       ],
       [
        "add",
-       "export const DEFAULT_IMAGE = 'ghcr.io/plugincompany/artifact-library';"
+       "export const DEFAULT_IMAGE = 'ghcr.io/milansimek/artifact-library';"
       ],
       [
        "ctx",

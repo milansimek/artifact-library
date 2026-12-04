@@ -9,9 +9,9 @@ maintainer's machine unless you use the local fallback below.
 |---|---|---|
 | CLI executables for 8 platforms | GitHub Release assets | `release.yml` → `binaries` |
 | `SHA256SUMS`, `artifact-skill.tar.gz`, `install.sh`, `install.ps1` | GitHub Release assets | `release.yml` → `binaries` |
-| `ghcr.io/plugincompany/artifact-library:<version>`, `:<major.minor>`, `:latest` | GHCR, linux/amd64 + linux/arm64 | `release.yml` → `images` (target `full`) |
+| `ghcr.io/milansimek/artifact-library:<version>`, `:<major.minor>`, `:latest` | GHCR, linux/amd64 + linux/arm64 | `release.yml` → `images` (target `full`) |
 | `…:<version>-slim`, `:<major.minor>-slim`, `:slim` | GHCR, linux/amd64 + linux/arm64 | `release.yml` → `images` (target `slim`) |
-| `@plugincompany/artifact-library` | npm, with provenance | `release.yml` → `npm`, only if `NPM_TOKEN` is set |
+| `@milansimek/artifact-library` | npm, with provenance | `release.yml` → `npm`, only if `NPM_TOKEN` is set |
 
 Executables: `artifact-linux-x64`, `artifact-linux-arm64`, `artifact-linux-x64-musl`,
 `artifact-linux-arm64-musl`, `artifact-darwin-x64`, `artifact-darwin-arm64`,
@@ -50,7 +50,7 @@ To re-run a release for an existing tag, start the workflow manually with the ta
 | Secret | Required | Purpose |
 |---|---|---|
 | `GITHUB_TOKEN` | provided | GitHub release and GHCR push (`contents: write`, `packages: write` per job) |
-| `NPM_TOKEN` | optional | npm automation token for the `@plugincompany` scope. Without it, the npm job is skipped with a notice. |
+| `NPM_TOKEN` | optional | npm automation token for the `@milansimek` scope. Without it, the npm job is skipped with a notice. |
 
 After the first image push, set the GHCR package visibility to public
 (Organization → Packages → artifact-library → Package settings), and link it to the repository.
@@ -86,8 +86,8 @@ Then create the GitHub release by hand and upload everything in `release/` excep
 
 ```sh
 mkdir artifact-library && cd artifact-library
-curl -fsSLO https://raw.githubusercontent.com/plugincompany/artifact-library/main/compose.yaml
-curl -fsSL  https://raw.githubusercontent.com/plugincompany/artifact-library/main/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/milansimek/artifact-library/main/compose.yaml
+curl -fsSL  https://raw.githubusercontent.com/milansimek/artifact-library/main/.env.example -o .env
 # edit .env: PUBLIC_BASE_URL, BIND_ADDRESS, ARTIFACT_TOKEN (openssl rand -hex 32)
 docker compose up -d
 ```
@@ -99,7 +99,7 @@ docker run -d --name artifact-library --restart unless-stopped \
   -p 127.0.0.1:3000:3000 -v artifact-data:/data \
   -e PUBLIC_BASE_URL=https://artifacts.example.com \
   -e ARTIFACT_TOKEN="$(openssl rand -hex 32)" \
-  ghcr.io/plugincompany/artifact-library:0.18.2
+  ghcr.io/milansimek/artifact-library:0.18.2
 ```
 
 Upgrade by changing the tag (or `ARTIFACT_IMAGE` in `.env`) and running

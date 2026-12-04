@@ -10,7 +10,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-const repo = process.env.ARTIFACT_IMAGE_REPO ?? 'ghcr.io/plugincompany/artifact-library';
+const repo = process.env.ARTIFACT_IMAGE_REPO ?? 'ghcr.io/milansimek/artifact-library';
 const full = `${repo}:${pkg.version}`, slim = `${repo}:${pkg.version}-slim`;
 const run = (command, args, env = {}) => {
   console.log(`\n$ ${command} ${args.join(' ')}`);

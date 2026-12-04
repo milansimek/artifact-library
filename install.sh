@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install the Artifact Library CLI (`artifact`) on Linux or macOS.
 #
-#   curl -fsSL https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/milansimek/artifact-library/main/install.sh | sh
 #
 # Environment:
 #   ARTIFACT_VERSION      release to install, e.g. 0.4.0 (default: latest)
@@ -11,7 +11,7 @@
 # The download is verified against the release's SHA256SUMS before it is installed.
 set -eu
 
-REPO="plugincompany/artifact-library"
+REPO="milansimek/artifact-library"
 VERSION="${ARTIFACT_VERSION:-latest}"
 DEST="${ARTIFACT_INSTALL_DIR:-$HOME/.local/bin}"
 

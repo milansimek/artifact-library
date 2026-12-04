@@ -44,8 +44,8 @@
   <section class="wrap section" id="install">
     <div class="section-head"><div><h2 class="h2 stitch">Install and connect</h2><p>The installer picks the right build for your system, checks its SHA-256 and puts <code>artifact</code> on your path.</p></div></div>
     <ol class="steps">
-      <li><div><h4>Install on Linux or macOS</h4><pre data-copy style="margin-top:10px">curl -fsSL https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.sh | sh</pre>
-        <p style="margin-top:8px">On Windows (PowerShell):</p><pre data-copy style="margin-top:6px">irm https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.ps1 | iex</pre></div></li>
+      <li><div><h4>Install on Linux or macOS</h4><pre data-copy style="margin-top:10px">curl -fsSL https://raw.githubusercontent.com/milansimek/artifact-library/main/install.sh | sh</pre>
+        <p style="margin-top:8px">On Windows (PowerShell):</p><pre data-copy style="margin-top:6px">irm https://raw.githubusercontent.com/milansimek/artifact-library/main/install.ps1 | iex</pre></div></li>
       <li><div><h4>Connect to this server</h4><pre data-copy="artifact config set server http://localhost:3000&#10;artifact doctor" style="margin-top:10px" id="connect">artifact config set server <span id="origin">http://localhost:3000</span>
 artifact doctor</pre></div></li>
       <li><div><h4>Publish something</h4><pre data-copy style="margin-top:10px">artifact publish ./report --slug q3-report \
@@ -84,7 +84,7 @@ artifact skill install --path ./skills/artifact-publishing   # anywhere else</pr
       <pre data-copy>docker run -d --name artifact-library \
   -p 3000:3000 -v artifact-data:/data \
   -e PUBLIC_BASE_URL=http://localhost:3000 \
-  ghcr.io/plugincompany/artifact-library:{{version}}</pre>
+  ghcr.io/milansimek/artifact-library:{{version}}</pre>
       <div class="callout warn"><b>Before you expose it</b>Set <code>ARTIFACT_TOKEN</code> to require a token for publishing and deleting. Without it, anyone who can reach the server can publish. The <code>-slim</code> image skips server-side previews and is much smaller.</div>
     </div>
   </section>

@@ -357,7 +357,7 @@ window.TOUR = {
       id: "seeding",
       name: "First start",
       title: "A fresh server seeds its default artifacts",
-      command: "docker run -p 3000:3000 -v artifacts:/data ghcr.io/plugincompany/artifact-library",
+      command: "docker run -p 3000:3000 -v artifacts:/data ghcr.io/milansimek/artifact-library",
       steps: [
         { t: "Read the seed", on: ["seed"], wires: [], files: ["src/seed.ts", "scripts/build-seed.mjs"],
           b: "The image carries seed/<slug>/ for the agent guide, every reference artifact and the CLI page, each with artifact.json and files/. SEED=false skips all of this." },
@@ -592,7 +592,7 @@ window.TOUR = {
     { name: "LOG_LEVEL", scope: "Server", def: "info", d: "Fastify/pino log level" },
     { name: "PLAYWRIGHT_BROWSERS_PATH", scope: "Server", def: "/opt/playwright", d: "Chromium location baked into the image" },
     { name: "BIND_ADDRESS", scope: "Compose", def: "127.0.0.1", d: "Host interface to publish the port on; set ARTIFACT_TOKEN before widening it" },
-    { name: "ARTIFACT_IMAGE", scope: "Compose", def: "ghcr.io/plugincompany/artifact-library:0.4.0", d: "Image tag (or :0.4.0-slim); change it to upgrade" },
+    { name: "ARTIFACT_IMAGE", scope: "Compose", def: "ghcr.io/milansimek/artifact-library:0.4.0", d: "Image tag (or :0.4.0-slim); change it to upgrade" },
     { name: "ARTIFACT_SERVER_URL", scope: "CLI", def: "—", d: "Server origin, overrides the active profile and saved server" },
     { name: "ARTIFACT_TOKEN", scope: "CLI", def: "—", d: "Write token for whichever server is selected; prefer config set token, which is per server" },
     { name: "ARTIFACT_CONFIG_DIR", scope: "CLI", def: "~/.config/artifact", d: "Exact config directory" },

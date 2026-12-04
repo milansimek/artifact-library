@@ -5,8 +5,8 @@
 Standalone executables for Linux, macOS and Windows (x64 and arm64) are attached to each GitHub release; no Node.js or Bun is needed to run them.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.sh | sh   # Linux, macOS
-irm https://raw.githubusercontent.com/plugincompany/artifact-library/main/install.ps1 | iex        # Windows PowerShell
+curl -fsSL https://raw.githubusercontent.com/milansimek/artifact-library/main/install.sh | sh   # Linux, macOS
+irm https://raw.githubusercontent.com/milansimek/artifact-library/main/install.ps1 | iex        # Windows PowerShell
 ```
 
 The installers verify the release checksum. Then:
@@ -38,7 +38,7 @@ Run several instances with separate Compose project names, ports and data volume
 Docker with Compose is required. Quick start:
 
 ```bash
-docker run -d -p 3000:3000 -v artifacts:/data -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/plugincompany/artifact-library
+docker run -d -p 3000:3000 -v artifacts:/data -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/milansimek/artifact-library
 ```
 
 Or generate a Compose deployment (checks Docker and the port, detects Tailscale, never overwrites):
@@ -48,7 +48,7 @@ artifact server init --directory ./artifact-server --port 3010 --public-url http
 cd artifact-server && docker compose up -d
 ```
 
-Images: `ghcr.io/plugincompany/artifact-library:<version>` (with Chromium for server-made previews) and `:<version>-slim` (no previews, much smaller).
+Images: `ghcr.io/milansimek/artifact-library:<version>` (with Chromium for server-made previews) and `:<version>-slim` (no previews, much smaller).
 
 | Variable | Default | Meaning |
 |---|---|---|

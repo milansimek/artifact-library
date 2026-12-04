@@ -1414,7 +1414,7 @@ impl Scene for FinaleScene {
                         "$"
                     </text>
                     <text x="478" y="631" font-family={FONT_MONO} font-size="26" font-weight="500" fill="#F1F5F9">
-                        "docker run -p 3000:3000 ghcr.io/plugincompany/artifact-library"
+                        "docker run -p 3000:3000 ghcr.io/milansimek/artifact-library"
                     </text>
                     <rect x="1454" y="606" width="3.5" height="30" rx="1.5" fill="#60A5FA" opacity={cursor_blink} />
                 </g>
@@ -1445,7 +1445,7 @@ impl Scene for FinaleScene {
                 // Clean repo URL (y=850)
                 <g opacity={repo_op} transform={Transform::translate(0.0, repo_dy)}>
                     <text x="960" y="852" text-anchor="middle" font-family={FONT_MONO} font-size="28" font-weight="500" fill="#60A5FA">
-                        "github.com/PluginCompany/artifact-library"
+                        "github.com/milansimek/artifact-library"
                     </text>
                 </g>
 

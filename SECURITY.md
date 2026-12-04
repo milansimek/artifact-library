@@ -7,7 +7,7 @@ Security fixes go into the latest minor release (currently 0.4.x). Please upgrad
 ## Reporting a vulnerability
 
 Please **do not open a public issue**. Report privately through GitHub:
-[Report a vulnerability](https://github.com/plugincompany/artifact-library/security/advisories/new).
+[Report a vulnerability](https://github.com/milansimek/artifact-library/security/advisories/new).
 Include the version (`artifact --version`, `GET /api/v1/server`), how the server is exposed (tailnet, reverse proxy, public), and steps to reproduce.
 
 We aim to acknowledge reports within a few working days and to publish a fix and advisory once a patched release is available.

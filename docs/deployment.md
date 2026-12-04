@@ -6,8 +6,8 @@ Artifact Library is one container with a data volume. It needs no database and r
 
 | Image | Size | Notes |
 |---|---|---|
-| `ghcr.io/plugincompany/artifact-library:0.18.2` (`:0.18`, `:latest`) | ~1.3 GB | Includes Chromium for server-side preview images |
-| `ghcr.io/plugincompany/artifact-library:0.18.2-slim` (`:slim`) | ~290 MB | No Chromium; previews off, the library shows placeholders |
+| `ghcr.io/milansimek/artifact-library:0.18.2` (`:0.18`, `:latest`) | ~1.3 GB | Includes Chromium for server-side preview images |
+| `ghcr.io/milansimek/artifact-library:0.18.2-slim` (`:slim`) | ~290 MB | No Chromium; previews off, the library shows placeholders |
 
 Both are built for `linux/amd64` and `linux/arm64`.
 
@@ -15,7 +15,7 @@ Both are built for `linux/amd64` and `linux/arm64`.
 
 ```bash
 docker run -d --name artifacts -p 3000:3000 -v artifact-data:/data \
-  -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/plugincompany/artifact-library:0.18.2
+  -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/milansimek/artifact-library:0.18.2
 ```
 
 Open <http://localhost:3000>. A new server seeds the agent guide, the reference collection and the CLI download page on first start.
@@ -24,8 +24,8 @@ Open <http://localhost:3000>. A new server seeds the agent guide, the reference 
 
 ```bash
 mkdir artifact-library && cd artifact-library
-curl -fsSLO https://raw.githubusercontent.com/plugincompany/artifact-library/main/compose.yaml
-curl -fsSL https://raw.githubusercontent.com/plugincompany/artifact-library/main/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/milansimek/artifact-library/main/compose.yaml
+curl -fsSL https://raw.githubusercontent.com/milansimek/artifact-library/main/.env.example -o .env
 # edit .env: PUBLIC_BASE_URL, BIND_ADDRESS, ARTIFACT_TOKEN
 docker compose up -d
 ```
@@ -96,7 +96,7 @@ Run separate Compose projects with their own ports and volumes; each has its own
 ## Upgrade
 
 ```bash
-# .env: ARTIFACT_IMAGE=ghcr.io/plugincompany/artifact-library:<new version>
+# .env: ARTIFACT_IMAGE=ghcr.io/milansimek/artifact-library:<new version>
 docker compose pull && docker compose up -d
 ```
 

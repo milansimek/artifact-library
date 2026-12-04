@@ -26,7 +26,7 @@ const TARGETS: Target[] = [
   { id: 'windows-arm64', bun: 'bun-windows-arm64', os: 'windows', arch: 'arm64', label: 'Windows arm64' },
 ];
 const fileName = (t: Target) => `artifact-${t.id}${t.os === 'windows' ? '.exe' : ''}`;
-const REPO = 'https://github.com/plugincompany/artifact-library';
+const REPO = 'https://github.com/milansimek/artifact-library';
 
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 const version: string = pkg.version;
