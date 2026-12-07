@@ -1,13 +1,8 @@
-/* Codebase map — page styles. Tokens from kit.css; the churn ramp below is the
-   dataviz single-hue blue ramp, stepped separately for light and dark surfaces. */
+/* Codebase map — page styles. Tokens from kit.css; treemap colours are
+   resolved dynamically from kit tokens via Kit.libs.color("--accent") / --s1…--s5. */
 :root{
-  --ramp-0:#cde2fb; --ramp-1:#9ec5f4; --ramp-2:#6da7ec; --ramp-3:#3987e5; --ramp-4:#256abf; --ramp-5:#184f95;
   --tm-h:600px;
 }
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){ --ramp-0:#1a3150; --ramp-1:#184f95; --ramp-2:#1c5cab; --ramp-3:#2a78d6; --ramp-4:#5598e7; --ramp-5:#86b6ef; }
-}
-:root[data-theme="dark"]{ --ramp-0:#1a3150; --ramp-1:#184f95; --ramp-2:#1c5cab; --ramp-3:#2a78d6; --ramp-4:#5598e7; --ramp-5:#86b6ef; }
 
 .hero-meta b small{font:600 14px var(--body);color:var(--muted);margin-left:3px}
 
@@ -29,7 +24,14 @@
 .tm-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
 @media (max-width:1000px){.tm-layout{grid-template-columns:minmax(0,1fr)}}
 .tm-frame{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:6px;box-shadow:var(--shadow-sm)}
+.tm-frame.is-fallback{padding:14px}
 .tm{position:relative;height:var(--tm-h);width:100%}
+.tm-frame.is-fallback .tm{height:auto}
+.tm-fallback-wrap{margin-top:10px;max-height:540px;overflow:auto}
+.tm-fallback tbody tr{cursor:pointer}
+.tm-fallback tbody tr.sel{background:var(--accent-soft)}
+.tm-fallback td:first-child code{background:none;border:0;padding:0;font-size:12.5px;white-space:normal;overflow-wrap:anywhere}
+.tm-sw{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:8px;vertical-align:-1px}
 @media (max-width:700px){:root{--tm-h:720px}}
 .tm .grp{position:absolute;border-radius:8px;background:var(--soft);overflow:hidden}
 .tm .grp>b{position:absolute;left:8px;top:3px;right:8px;font:500 calc(10.5px*var(--label-scale))/16px var(--label);letter-spacing:calc(.04em*var(--label-k));text-transform:var(--label-case);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}

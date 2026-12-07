@@ -27,7 +27,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Artifact guide for agents</title>
-<meta name="description" content="How an AI agent makes artifacts people act on: when to make one, the workflow, which reference to copy, how to write for the reader, the blocks that show instead of describe, saving answers, the review with artifact lint, and a CLI cheat sheet.">
+<meta name="description" content="How an AI agent makes artifacts people act on: when to make one, the workflow, how to start from a reference shell and compose kit blocks, how to write for the reader, saving answers, reviewing with artifact lint, and a CLI cheat sheet.">
 <link rel="stylesheet" href="kit/kit.css">
 <link rel="stylesheet" href="style.css">
 <script src="kit/kit.js" defer></script>
@@ -71,7 +71,7 @@
     <section class="intro">
       <div class="eyebrow rise">Agent guide · Artifact Library</div>
       <h1 class="display rise" style="--i:1">Make artifacts people <em>actually read</em></h1>
-      <p class="lead rise" style="--i:2">An artifact is a web page you publish so a person can read, review or answer your work later — at a stable link, with every version kept. This guide is how to make one that is worth opening: when to make it, which reference to copy, how to write it for the person who reads it, how to show instead of describe, how readers answer you on the page, and how to review it before you share it.</p>
+      <p class="lead rise" style="--i:2">An artifact is a web page you publish so a person can read, review or answer your work later — at a stable link, with every version kept. This guide is how to make one that is worth opening: when to make it, how to start from a reference shell and compose kit blocks, how to write it for the person who reads it, how to show instead of describe, how readers answer you on the page, and how to review it before you share it.</p>
       <dl class="facts intro-facts rise" style="--i:3">
         <div><dt>Server</dt><dd>Static HTML, CSS, JS and assets per artifact; immutable versions; a toolbar is injected for version switching.</dd></div>
         <div><dt>Saving</dt><dd>Pages save comments, answers and verdicts beside the artifact; you read them with <code>artifact feedback</code>.</dd></div>
@@ -86,17 +86,18 @@
       <ol class="sixty">
         <li><span><b>Search first.</b> Something may already exist: <code>artifact search "&lt;topic&gt;" --json</code>. Update it instead of starting over.</span></li>
         <li><span><b>Name the reader and the job.</b> Who opens the link, and what must they do with it: approve, choose, verify, follow along?</span></li>
-        <li><span><b>Pick a reference by job</b> from <a href="#pick">section 04</a> and download it: <code>artifact download &lt;ref-slug&gt; --out ./my-artifact</code>. Change the content, not the plumbing.</span></li>
+        <li><span><b>Start from a reference shell, then compose freely.</b> Pick the closest reference from <a href="#pick">section 04</a> (or <code>_template</code>) and download it: <code>artifact download &lt;ref-slug&gt; --out ./my-artifact</code>. Keep <code>kit/</code> and the page shell, drop any custom <code>app.js</code>/<code>data.js</code> scaffolding that doesn't fit, and combine blocks from any reference or <a href="/artifacts/reference-collection/kit.html"><code>kit.html</code></a>.</span></li>
         <li><span><b>Write for that reader.</b> Conclusion and request on the first screen, a chapter menu, short plain paragraphs, and a table, diagram or chart wherever something is compared, flows or is counted (<a href="#write">05</a>, <a href="#show">06</a>).</span></li>
         <li><span><b>Publish, then review it.</b> <code>artifact lint &lt;slug&gt; --screenshots ./shots</code>; fix every error, look at the images, <code>artifact update</code>.</span></li>
         <li><span><b>Share the link</b> with two lines: what it is and what you need. Then read what they saved with <code>artifact feedback &lt;slug&gt;</code>, reply in the threads and update at the same link.</span></li>
       </ol>
       <pre data-copy>artifact search "release plan" --json
-artifact download ref-plan-deck --out ./release-plan
-# edit ./release-plan/index.html and data.js, then:
+artifact download ref-technical-plan --out ./release-plan
+# keep kit/ and the shell, drop any unused app.js/data.js scaffolding,
+# and combine the kit blocks your chapters need, then:
 artifact publish ./release-plan --slug release-plan-0-4 \
   --title "Release plan 0.4" \
-  --description "Scope, milestones and risks for the 0.4 release of the artifact service." --json
+  --description "Architecture, trade-offs, risks, open decisions and rollout steps for 0.4." --json
 artifact lint release-plan-0-4 --screenshots ./shots     # fix, then artifact update
 artifact feedback release-plan-0-4</pre>
     </section>
@@ -134,9 +135,9 @@ artifact feedback release-plan-0-4</pre>
       <ol class="steps flow">
         <li><div><h4>Search for existing work</h4><p>Every word must match the slug, title or description. If you find it, <code>download</code> it and continue at step 4 with an update.</p><pre data-copy>artifact search "toolbar redesign" --json
 artifact recent --limit 10 --json</pre></div></li>
-        <li><div><h4>Pick a reference by the job, not the format</h4><p>“Show a reviewer what I built” → implementation review, not “a page with screenshots”. Use the <a href="#pick">picker</a>.</p></div></li>
-        <li><div><h4>Download it into a fresh folder</h4><p>Downloads contain the original files including <code>kit/</code> and fonts, so the copy works offline straight away.</p><pre data-copy>artifact download ref-implementation-review --out ./review-search-feature</pre></div></li>
-        <li><div><h4>Write the content for the reader</h4><p>Follow the EDITING GUIDE comment and <a href="#write">section 05</a>: the conclusion and your request on the first screen, a chapter menu, plain short paragraphs, and the <a href="#show">blocks</a> for anything compared, ordered or counted. Measure what you can; label anything invented as Example content. Never edit files inside <code>kit/</code>; add to the artifact's own <code>style.css</code> or <code>app.js</code>.</p></div></li>
+        <li><div><h4>Pick a starting shell by the job — not a rigid template</h4><p>References are examples and starting shells, not single-use templates. Pick the closest shell from the <a href="#pick">picker</a> (or <code>_template</code>) for fresh <code>kit/</code> and navigation (sticky top bar or collapsible side nav), then mix blocks from any reference or <a href="/artifacts/reference-collection/kit.html"><code>kit.html</code></a>.</p></div></li>
+        <li><div><h4>Download it into a fresh folder</h4><p>Downloads contain the original files including fresh <code>kit/</code> and fonts, so the copy works offline straight away. Never copy <code>kit/</code> from an older published artifact.</p><pre data-copy>artifact download ref-implementation-review --out ./review-search-feature</pre></div></li>
+        <li><div><h4>Compose the chapters for the reader</h4><p>Drop any custom <code>app.js</code>/<code>data.js</code> scaffolding from the reference that doesn't fit your content, and combine whichever declarative <a href="#show">kit blocks</a> each chapter needs. Follow <a href="#write">section 05</a>: the conclusion and your request on the first screen, a chapter menu, plain short paragraphs, and real evidence. Never edit files inside <code>kit/</code>; add page-only tweaks to <code>style.css</code> or <code>app.js</code>.</p></div></li>
         <li><div><h4>Publish with good metadata</h4><p>A title is a name (“Search feature review”), the description one sentence of what is inside. Keep the slug: it is the permanent link.</p><pre data-copy>artifact publish ./review-search-feature --slug review-search-feature \
   --title "Search feature review" \
   --description "Acceptance criteria, annotated screenshots and findings for full-text search." --json</pre></div></li>
@@ -152,17 +153,33 @@ artifact update review-search-feature ./review-search-feature --message "Fixed F
 
     <!-- 04 -->
     <section class="sec" id="pick">
-      <h2 class="h2 stitch">Pick a reference</h2>
-      <p class="sub">Every reference is real, polished and built on the kit. Filter by what you need to do.</p>
+      <h2 class="h2 stitch">Pick a reference &amp; compose blocks</h2>
+      <p class="sub">References are examples and starting shells, not rigid 1:1 templates. Download the closest one (or <code>_template</code>) for fresh <code>kit/</code> and a page shell (sticky top bar or collapsible side nav), drop any custom <code>app.js</code>/<code>data.js</code> scaffolding that doesn't fit, and freely combine blocks from multiple references and <a href="/artifacts/reference-collection/kit.html"><code>kit.html</code></a> (the complete live catalog of every kit block).</p>
       <div class="pick-tools">
-        <input type="search" id="pick-q" placeholder="I need to… (e.g. review, decide, explain)" aria-label="Filter references by job" autocomplete="off">
+        <input type="search" id="pick-q" placeholder="I need to… (e.g. plan, analytics, review, decide)" aria-label="Filter references by job" autocomplete="off">
         <div class="chips" id="pick-kinds" role="group" aria-label="Filter by kind"></div>
       </div>
       <div class="table-wrap"><table class="table pick-table" id="pick-table">
-        <thead><tr><th>I need to…</th><th>Copy</th><th>What you get</th><th>Saves</th></tr></thead>
+        <thead><tr><th>I need to…</th><th>Start from</th><th>What you get</th><th>Saves</th></tr></thead>
         <tbody></tbody>
       </table></div>
-      <p class="muted small" id="pick-empty" hidden>No reference matches. Start from the closest one, or from <code>examples/reference/_template</code> in the repository.</p>
+      <p class="muted small" id="pick-empty" hidden>No reference matches. Start from the closest shell, or from <code>examples/reference/_template</code> in the repository, and combine kit blocks from <a href="/artifacts/reference-collection/kit.html"><code>kit.html</code></a>.</p>
+
+      <h3 class="h3 sub-h">Mix and match blocks across references</h3>
+      <p class="muted small">Every kit block works inside any page shell. Inspect these references for working examples, or copy snippets straight from <a href="/artifacts/reference-collection/kit.html"><code>reference-collection/kit.html</code></a>.</p>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Chapter need</th><th>Kit block</th><th>Reference to inspect</th></tr></thead>
+        <tbody>
+          <tr><td>Scrollable plan / architecture + trade-offs + risks + decisions + to-dos</td><td><code>.shell</code> + <code>nav.side[data-toc]</code>, <code>[data-diagram]</code>, <code>table.table.compare</code>, <code>[data-risks]</code>, <code>[data-questions]</code>, <code>[data-steps]</code></td><td><a href="/artifacts/ref-technical-plan/"><code>ref-technical-plan</code></a></td></tr>
+          <tr><td>Interactive analytics / ECharts (combo, <code>dataZoom</code>, heatmap, radar) + sparklines</td><td><code>[data-chart]</code> / <code>Kit.chart.echarts</code>, <code>Kit.chart.spark</code>, <code>.stats &gt; .stat</code></td><td><a href="/artifacts/ref-analytics-dashboard/"><code>ref-analytics-dashboard</code></a></td></tr>
+          <tr><td>Architecture diagrams, request flows, highlighted code</td><td><code>[data-diagram]</code> (Dagre/ELK/sequence), <code>[data-flow]</code>, <code>pre[data-lang]</code> (Shiki)</td><td><a href="/artifacts/ref-architecture-tour/"><code>ref-architecture-tour</code></a>, <a href="/artifacts/ref-technical-plan/"><code>ref-technical-plan</code></a></td></tr>
+          <tr><td>Self-contained decision cards with context, evidence &amp; verdict</td><td><code>[data-questions]</code> (<code>details</code> + <code>why</code> + sketches)</td><td><a href="/artifacts/ref-decision-questionnaire/"><code>ref-decision-questionnaire</code></a>, <a href="/artifacts/ref-technical-plan/"><code>ref-technical-plan</code></a></td></tr>
+          <tr><td>Screenshot annotations, galleries &amp; follow-up to-dos</td><td><code>img[data-annotate]</code>, <code>[data-gallery]</code>, <code>[data-steps]</code></td><td><a href="/artifacts/ref-implementation-review/"><code>ref-implementation-review</code></a></td></tr>
+          <tr><td>Phased operational runbook</td><td><code>[data-steps]</code> (<code>commands</code>, <code>expect</code>, <code>fail</code>)</td><td><a href="/artifacts/ref-runbook/"><code>ref-runbook</code></a></td></tr>
+          <tr><td>Code diffs &amp; what changes / stays the same</td><td><code>[data-diff]</code>, <code>.delta</code></td><td><a href="/artifacts/ref-code-review/"><code>ref-code-review</code></a></td></tr>
+          <tr><td>Custom <code>d3</code> visualization (treemap, force graph, chord)</td><td><code>Kit.libs.load("d3")</code></td><td><a href="/artifacts/ref-codebase-map/"><code>ref-codebase-map</code></a></td></tr>
+        </tbody>
+      </table></div>
     </section>
 
     <!-- 05 -->
@@ -194,7 +211,7 @@ artifact update review-search-feature ./review-search-feature --message "Fixed F
         <tbody>
           <tr><td>A process, pipeline or data flow</td><td>Flow diagram</td><td><code>&lt;div data-flow='{"steps":[…]}'&gt;</code> or <code>Kit.flow(el, spec)</code></td></tr>
           <tr><td>Branches, loops, who calls whom, states, entities, a schedule</td><td>Mermaid diagram: flowchart, sequence, state, class, ER, Gantt, mind map, architecture</td><td><code>&lt;div data-diagram&gt;&lt;script type="text/plain"&gt;flowchart LR …&lt;/script&gt;&lt;/div&gt;</code></td></tr>
-          <tr><td>Options compared on the same criteria</td><td>Comparison table, recommendation marked; use <code>&lt;ul&gt;&lt;li&gt;</code> inside cells and <code>data-width="wide"</code> for 4+ columns</td><td><code>&lt;div class="table-wrap" data-width="wide"&gt;&lt;table class="table compare"&gt;…&lt;tr class="rec"&gt;</code></td></tr>
+          <tr><td>Options compared on the same criteria</td><td>Comparison table, recommendation marked (plain <code>.table-wrap &gt; table</code> also gets clean kit styling without <code>class="table"</code>; <code>table.table.compare</code> adds comparison styling); use <code>&lt;ul&gt;&lt;li&gt;</code> inside cells and <code>data-width="wide"</code> for 4+ columns</td><td><code>&lt;div class="table-wrap" data-width="wide"&gt;&lt;table class="table compare"&gt;…&lt;tr class="rec"&gt;</code></td></tr>
           <tr><td>Numbers that matter</td><td>Stat tiles, built-in SVG charts, or interactive Apache ECharts with a table view</td><td><code>.stats &gt; .stat</code>, <code>Kit.chart.*</code> or <code>&lt;div data-chart='…'&gt;</code> in a <code>.chart-card</code></td></tr>
           <tr><td>Wide tables or large diagrams</td><td>Wider section or block breakout so desktop readers never hit a table scrollbar</td><td><code>.wrap.wide</code> / <code>.wrap.full</code> or <code>data-width="wide"</code> / <code>"full"</code> on <code>.table-wrap</code> or <code>[data-diagram]</code></td></tr>
           <tr><td>Risks</td><td>Risk table with likelihood</td><td><code>&lt;div data-risks='[…]'&gt;</code> or <code>Kit.risks(el, rows)</code></td></tr>
@@ -261,12 +278,12 @@ sequenceDiagram
       </div>
       <h3 class="h3 sub-h">The page skeleton</h3>
       <pre data-copy>&lt;link rel="stylesheet" href="kit/kit.css"&gt;
+&lt;link rel="stylesheet" href="kit/themes/porcelain/porcelain.css"&gt;   &lt;!-- default style, always last --&gt;
 &lt;script src="kit/kit.js" defer&gt;&lt;/script&gt;
 &lt;script src="kit/kit-data.js" defer&gt;&lt;/script&gt;   &lt;!-- only if the page saves --&gt;
-&lt;script src="data.js" defer&gt;&lt;/script&gt;
-&lt;script src="app.js" defer&gt;&lt;/script&gt;
+&lt;!-- optional: data.js / app.js when data-driven rendering helps; declarative kit blocks work straight in HTML --&gt;
 
-&lt;header class="topbar"&gt; brand · &lt;nav class="topnav" data-toc&gt; · [data-save-status] · Collection · [data-theme-toggle] &lt;/header&gt;
+&lt;header class="topbar"&gt; brand · &lt;nav class="topnav" data-toc&gt; · [data-save-status] · [data-theme-toggle] &lt;/header&gt;
 &lt;section class="hero"&gt; .eyebrow · h1.display (the conclusion) · p.lead (what you need from the reader) · .hero-meta &lt;/section&gt;
 &lt;section id="…"&gt; h2 · content · a table, diagram or chart &lt;/section&gt;   one per chapter; the menu links them all
 (long documents: .shell + &lt;nav class="side" data-toc&gt; + .main)</pre>
@@ -295,7 +312,7 @@ sequenceDiagram
         <li>Screenshots below the first screen: <code>&lt;img data-src="shots/a.webp" width="1600" height="900" alt="…"&gt;</code>. They load as the reader scrolls, keep their place, and a missing file shows its path. <code>artifact lint</code> warns when more than 12 images load up front.</li>
         <li><code>data-lightbox</code> on an image opens it full size; the same <code>data-lightbox="name"</code> pages through several.</li>
         <li><code>[data-gallery]</code> in six layouts (grid, masonry, strip, sidebar, annotated, compare), with notes placed in percent of the image.</li>
-        <li><code>[data-diff]</code> from before/after code or a <code>git diff</code>; readers switch between Unified, Split and Result. Keep each snippet to the lines that carry the change; for a whole review built that way, copy <code>ref-code-review</code>.</li>
+        <li><code>[data-diff]</code> from before/after code or a <code>git diff</code>; readers switch between Unified, Split and Result. Keep each snippet to the lines that carry the change; start from <code>ref-code-review</code> for a full review, or drop <code>[data-diff]</code> into any chapter.</li>
         <li><code>&lt;pre data-lang="ts"&gt;</code> colours code: on the artifact server with Shiki (VS Code's grammars, 230+ languages), else the kit's built-in colouring. <code>data-numbers</code> adds line numbers, <code>data-start="40"</code> starts them at 40, <code>data-lines="42-43"</code> marks the lines to look at.</li>
         <li>Screenshots you want checked: with <code>kit/kit-data.js</code> loaded, every image opened full size has an <i>Annotate</i> button; readers drag a box or tap a point and write what is wrong. <code>&lt;img data-annotate …&gt;</code> also shows the marks on the page. They save as <code>annotations.&lt;image&gt;</code>; <code>artifact feedback</code> prints each mark with its region in percent and pixels, so you can crop the spot from the image. Reply under a mark: <code>artifact data append &lt;slug&gt; annotations.&lt;id&gt; --item '{"text":"…","replyTo":"&lt;mark id&gt;"}' --author "Claude Code"</code>.</li>
       </ul>
@@ -309,14 +326,14 @@ sequenceDiagram
       <h3 class="h3 sub-h">Decisions</h3>
       <ul class="dots">
         <li><code>&lt;div data-questions-src="PLAN.questions"&gt;</code> (or <code>data-questions</code> with JSON, or <code>Kit.questions(el, spec)</code>) draws self-contained decision cards with structured <code>details</code> (<i>What happened</i>, <i>Why it happened</i>, <i>Why it’s a problem</i>, <i>What you’re deciding</i>) or bulleted/markdown <code>context</code>, wrapping <code>evidence</code> (string or array), option cards with pros/cons/effort/<code>then</code>, a recommended default, a <code>why</code> verdict callout, a note per question, <i>Accept all recommended</i>, a summary and <i>I’m done</i>. Needs <code>kit/kit-data.js</code>.</li>
-        <li>Use it whenever you need decisions from the reader, on their own page (start from <code>ref-decision-questionnaire</code>) or inside a plan, review or report chapter. Don't copy a questionnaire renderer into the page: fixes to the block reach every page that uses it.</li>
+        <li>Use it whenever you need decisions from the reader, on their own page (start from <code>ref-decision-questionnaire</code>) or inside a plan, review or report chapter (see <code>ref-technical-plan</code>). Don't copy a questionnaire renderer into the page: fixes to the block reach every page that uses it.</li>
         <li>Answers save as <code>answer.&lt;id&gt;</code> and <code>state.submitted</code>. <code>labels</code> renames the words (<code>ref-code-review</code> uses Built / Agreed / Overruled); <code>summary: false</code> and <code>finish: false</code> fit it into a longer page.</li>
         <li>Answer a reader's note on the question itself: <code>artifact data append &lt;slug&gt; comments.q-&lt;id&gt; --item '{"text":"…"}' --author "Claude Code"</code> shows under it on the open page within seconds. Notes that should stay go in the question's <code>updates</code> when you republish.</li>
       </ul>
       <h3 class="h3 sub-h">Steps and to-dos</h3>
       <ul class="dots">
         <li><code>&lt;div data-steps-src="PLAN.todo"&gt;</code> (or <code>data-steps</code> with JSON, or <code>Kit.steps(el, spec)</code>) draws a shared checklist: everyone sees the same ticks with who and when, a note per step, done steps folded to one line and a sticky bar with <i>Jump to next step</i> and <i>Start a new run</i>. It needs <code>kit/kit-data.js</code>.</li>
-        <li>Use it when the reader has steps to take (to-dos with <code>owner</code> <i>You</i> or <i>Agent</i>, <code>due</code> and a <code>link</code> to where to do it) or you run a procedure together (<code>phases</code> of steps with <code>commands</code>, <code>expect</code> and <code>fail</code>): a page of its own (start from <code>ref-runbook</code>) or a chapter of a plan or report. Don't copy a checklist renderer into the page.</li>
+        <li>Use it when the reader has steps to take (to-dos with <code>owner</code> <i>You</i> or <i>Agent</i>, <code>due</code> and a <code>link</code> to where to do it) or you run a procedure together (<code>phases</code> of steps with <code>commands</code>, <code>expect</code> and <code>fail</code>): a page of its own (start from <code>ref-runbook</code>) or a chapter of a plan or report (see <code>ref-technical-plan</code>). Don't copy a checklist renderer into the page.</li>
         <li>Progress saves as <code>state.checklist</code>, archived runs as <code>state.checklist.&lt;runId&gt;</code>; give a second list on one page its own <code>key</code>. <code>side</code> puts the ticks in a side menu, <code>history</code> lists earlier runs.</li>
         <li>Answer a reader's note on the step itself: <code>artifact data append &lt;slug&gt; comments.s-&lt;id&gt; --item '{"text":"…"}' --author "Claude Code"</code>, or the step's <code>updates</code> when you republish.</li>
       </ul>

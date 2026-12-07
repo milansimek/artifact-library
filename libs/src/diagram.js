@@ -719,6 +719,68 @@ async function exportPng(svgEl, bg, name) {
   if (blob) triggerDownload(blob, safeName(name, "png"));
 }
 
+// Mermaid sequenceDiagram with mirrorActors:false leaves placeholder y2="2000" on actor lifelines,
+// relying on viewBox clipping. Trim those placeholder tails to ~24px past the lowest real content
+// before fitViewBoxToBBox runs so getBBox() never inflates viewBox height to 2000+.
+const LIFELINE_SKIP_TAGS = new Set([
+  "defs", "style", "marker", "clippath", "mask", "pattern", "symbol",
+  "g", "svg", "title", "desc", "metadata", "tspan",
+]);
+
+function trimSequenceLifelines(svgEl) {
+  if (!svgEl || typeof svgEl.querySelectorAll !== "function") return;
+  const lifelines = svgEl.querySelectorAll("line.actor-line");
+  if (!lifelines.length) return;
+
+  const vbAttr = svgEl.getAttribute("viewBox");
+  const vb = vbAttr ? vbAttr.trim().split(/[\s,]+/).map(Number) : [];
+  const origBottom = vb.length === 4 && vb.every(Number.isFinite) ? vb[1] + vb[3] : NaN;
+
+  let invSvgCtm = null;
+  try {
+    const svgCtm = typeof svgEl.getScreenCTM === "function" ? svgEl.getScreenCTM() : null;
+    if (svgCtm) invSvgCtm = svgCtm.inverse();
+  } catch {}
+
+  let maxContentY = -Infinity;
+  for (const el of svgEl.querySelectorAll("*")) {
+    const tag = el.tagName ? el.tagName.toLowerCase() : "";
+    if (LIFELINE_SKIP_TAGS.has(tag)) continue;
+    if (tag === "line" && el.classList.contains("actor-line")) continue;
+    if (el.closest("defs, marker, style, clipPath, mask, pattern, symbol")) continue;
+    if (typeof el.getBBox !== "function") continue;
+    try {
+      const b = el.getBBox();
+      if (!(b.width > 0 || b.height > 0)) continue;
+      let bottom = b.y + b.height;
+      const ctm = invSvgCtm && typeof el.getScreenCTM === "function" ? el.getScreenCTM() : null;
+      if (ctm) {
+        const m = invSvgCtm.multiply(ctm);
+        bottom = Math.max(
+          m.b * b.x + m.d * b.y + m.f,
+          m.b * (b.x + b.width) + m.d * b.y + m.f,
+          m.b * b.x + m.d * (b.y + b.height) + m.f,
+          m.b * (b.x + b.width) + m.d * (b.y + b.height) + m.f,
+        );
+      }
+      if (Number.isFinite(bottom) && bottom > maxContentY) maxContentY = bottom;
+    } catch {}
+  }
+
+  const targetY2 = Number.isFinite(maxContentY)
+    ? maxContentY + 24
+    : (Number.isFinite(origBottom) ? origBottom - 8 : NaN);
+  if (!Number.isFinite(targetY2)) return;
+
+  for (const line of lifelines) {
+    const curY2 = parseFloat(line.getAttribute("y2") || "");
+    if (!Number.isFinite(curY2) || curY2 <= targetY2) continue;
+    const y1 = parseFloat(line.getAttribute("y1") || "0");
+    const nextY2 = Math.max(Number.isFinite(y1) ? y1 : 0, targetY2);
+    line.setAttribute("y2", nextY2.toFixed(1));
+  }
+}
+
 // Live DOM safety net: expand viewBox to enclose the actual SVG bounding box (nodes, edges, clusters,
 // floating pills and markers) so nothing clips along the bottom or edges when fitted into the stage.
 function fitViewBoxToBBox(svgEl) {
@@ -776,6 +838,7 @@ function mountCanvas(root, svgText, cfg, opts = {}, legendRoles = [], layoutMeta
     const willStylePills = cfg.look !== "handDrawn" && Boolean(innerSvg.querySelector("g.cluster > rect"));
     fixForeignObjects(innerSvg, willStylePills);
     if (willStylePills) styleSubgraphPills(innerSvg, cfg);
+    trimSequenceLifelines(innerSvg);
     fitViewBoxToBBox(innerSvg);
   }
   const size = svgDimensions(innerSvg ? innerSvg.outerHTML : svgText);

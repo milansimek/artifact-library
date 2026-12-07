@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340" width="640" height="340" role="img" aria-label="Before: synchronous indexing blocks publish for 1.9 seconds and title-only search misses body text">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .card { fill: #ffffff; stroke: #e2e8f0; stroke-width: 1.5; }
+      .bar { fill: #f1f5f9; }
+      .title { font: 700 14px system-ui, -apple-system, sans-serif; fill: #0f172a; }
+      .label { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #64748b; }
+      .body { font: 500 12.5px system-ui, -apple-system, sans-serif; fill: #334155; }
+      .muted { font: 400 12px system-ui, -apple-system, sans-serif; fill: #64748b; }
+      .bad-bg { fill: #fef2f2; stroke: #fecaca; stroke-width: 1; }
+      .bad-ink { font: 700 11.5px system-ui, -apple-system, sans-serif; fill: #b91c1c; }
+      .warn-bar { fill: #f97316; }
+      .track { fill: #e2e8f0; }
+      .input { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="340" rx="10"/>
+
+  <!-- Top panel: blocking publish -->
+  <rect class="card" x="20" y="18" width="600" height="122" rx="10"/>
+  <rect class="bar" x="21" y="19" width="598" height="32" rx="9"/>
+  <rect class="bar" x="21" y="38" width="598" height="13"/>
+  <text class="label" x="36" y="39">POST /v1/docs · SYNCHRONOUS PUBLISH</text>
+  <rect class="bad-bg" x="498" y="25" width="108" height="20" rx="10"/>
+  <text class="bad-ink" x="552" y="39" text-anchor="middle">1,920 ms p95</text>
+
+  <text class="body" x="36" y="75">Publish request waits for HTML parse, tokenize, and full index write.</text>
+  <rect class="track" x="36" y="88" width="568" height="16" rx="8"/>
+  <rect fill="#3b82f6" x="36" y="88" width="44" height="16" rx="8"/>
+  <rect class="warn-bar" x="84" y="88" width="470" height="16" rx="4"/>
+  <text class="muted" x="36" y="124">Save 135 ms</text>
+  <text class="bad-ink" x="319" y="124" text-anchor="middle">Blocked indexing HTML &amp; rewriting index: 1,785 ms</text>
+
+  <!-- Bottom panel: metadata-only search -->
+  <rect class="card" x="20" y="156" width="600" height="166" rx="10"/>
+  <rect class="bar" x="21" y="157" width="598" height="32" rx="9"/>
+  <rect class="bar" x="21" y="176" width="598" height="13"/>
+  <text class="label" x="36" y="177">GET /v1/search · METADATA ONLY</text>
+
+  <rect class="input" x="36" y="204" width="568" height="34" rx="8"/>
+  <text class="body" x="50" y="226">rollback procedure</text>
+  <text class="muted" x="590" y="226" text-anchor="end">0 results</text>
+
+  <rect class="bad-bg" x="36" y="250" width="568" height="56" rx="8"/>
+  <text class="title" x="52" y="274">No documents matched “rollback procedure”</text>
+  <text class="muted" x="52" y="294">Search checks only titles and slugs; body sections inside release docs are invisible.</text>
+</svg>

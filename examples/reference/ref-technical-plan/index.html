@@ -1,0 +1,297 @@
+<!doctype html>
+<!--
+  EDITING GUIDE — Technical plan (reference artifact)
+  ===================================================
+  This reference is a composable example — take only the chapters and blocks you need,
+  and mix with blocks from reference-collection/kit.html or other ref-* artifacts.
+
+  What lives where
+    data.js       Structured content: flow pipeline, risks, self-contained decisions,
+                  and rollout to-dos (window.PLAN). Edit this first.
+    index.html    Page skeleton, executive summary, Mermaid diagrams, comparison table,
+                  before/after visual, and implementation code snippet.
+    shots/        Self-hosted before/after SVG illustrations (replace with your own WebP/SVG).
+    style.css     Minimal page-only spacing tweaks using kit tokens only.
+    kit/          Shared design system (copied automatically by publish.sh — never edit).
+
+  How to adapt for your own plan
+    1. Replace the brand, hero conclusion, metrics, and chapters in index.html.
+    2. Update window.PLAN in data.js (flow, risks, decisions, rollout steps).
+    3. Remove elements marked data-ref-only (Collection link, Example content pill, reference footer).
+    4. Run `artifact publish` then `artifact lint <slug> --screenshots ./shots` before sharing.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Technical plan: Async Search Indexer</title>
+<meta name="description" content="Architecture, trade-offs, risks, self-contained decisions and rollout to-dos for an asynchronous search indexer in one scrollable technical plan.">
+<link rel="stylesheet" href="kit/kit.css">
+<link rel="stylesheet" href="style.css">
+<script src="kit/kit.js" defer></script>
+<script src="kit/kit-data.js" defer></script>
+<script src="data.js" defer></script>
+<link rel="stylesheet" href="kit/themes/porcelain/porcelain.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="icon-btn side-toggle" type="button" data-side-toggle aria-label="Chapters"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg></button>
+  <a class="brand" href="#top"><i>H</i><span>Async search indexer</span><small data-ref-only>Reference</small></a>
+  <span class="spacer"></span>
+  <span data-save-status class="hide-sm"></span>
+  <a data-ref-only class="icon-btn hide-sm" href="/artifacts/reference-collection/" title="All reference artifacts">Collection</a>
+  <button class="icon-btn" type="button" data-theme-toggle></button>
+</header>
+
+<div class="shell">
+  <nav class="side" data-toc data-toc-title="Technical plan" aria-label="Chapters"></nav>
+
+  <main class="main" id="top">
+    <header class="tp-hero">
+      <div class="row" style="--gap:8px">
+        <span class="tag thread dot" data-ref-only>Example content</span>
+        <span class="eyebrow">Technical plan · Harbor Search · Awaiting approval</span>
+      </div>
+      <h1 class="display">Move document indexing off the publish path into an async FTS5 worker</h1>
+      <p class="lead">Decoupling full-text extraction through a transactional outbox drops publish p95 latency from 1.92 s to 140 ms with zero new infrastructure. Answer the three decisions below and confirm the rollout checklist; your choices are saved on this page for the agent.</p>
+      <div class="row tp-actions" style="--gap:10px">
+        <a class="btn primary" href="#decisions">Answer three decisions</a>
+        <a class="btn" href="#rollout">View rollout checklist</a>
+      </div>
+      <div class="row tp-meta" style="--gap:8px">
+        <span class="tag accent">Awaiting approval</span>
+        <span class="tag outline">Author: Platform team</span>
+        <span class="tag outline">Target: Nov 2026</span>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="label">Publish p95</div>
+          <div class="value">140 ms</div>
+          <div class="delta down-good">↓ 93% <span>vs 1.92 s inline</span></div>
+        </div>
+        <div class="stat">
+          <div class="label">Query p95</div>
+          <div class="value">28 ms</div>
+          <div class="delta flat"><span>Measured · 18,400 docs</span></div>
+        </div>
+        <div class="stat">
+          <div class="label">Index freshness</div>
+          <div class="value">&le; 4 s</div>
+          <div class="delta flat"><span>p99 lag after publish</span></div>
+        </div>
+        <div class="stat">
+          <div class="label">Rollout effort</div>
+          <div class="value">5 days</div>
+          <div class="delta flat"><span>Estimate · 1 service</span></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 01 Architecture -->
+    <section id="architecture" class="tp-sec" data-toc-label="Architecture">
+      <h2 class="h2 stitch">Architecture</h2>
+      <p class="tp-intro">Publish writes the document snapshot and an outbox row in one transaction, then returns immediately. A single background worker polls pending rows, strips HTML chrome, and swaps each document's search segment atomically.</p>
+
+      <h3 class="h3 tp-sub" id="arch-topology">Service topology</h3>
+      <div data-diagram data-theme="arch" data-width="wide" data-title="Async search indexer topology" data-caption="Publish commits immediately; the worker drains the outbox asynchronously and swaps FTS segments atomically.">
+        <script type="text/plain">
+          flowchart TD
+            accTitle: Async search indexer topology
+            accDescr: Writers publish through the token guard into the publish API and primary store. An asynchronous worker polls the outbox, updates FTS segments, and sends lag alerts to an external webhook.
+
+            subgraph Ingress["1. Request & Auth"]
+              direction LR
+              UI["Harbor Web UI\n& Release CLI"]:::frontend
+              Auth["Token Guard\nScope & rate limit"]:::security
+              UI --> Auth
+            end
+
+            subgraph WritePath["2. Synchronous Write Path"]
+              direction LR
+              API["Publish API\nValidate & commit"]:::backend
+              Primary[("Primary Store\nDocs & outbox rows")]:::database
+              API --> Primary
+            end
+
+            subgraph IndexPath["3. Async Index & Alert Path"]
+              direction LR
+              Worker["Index Worker\nExtract & tokenize"]:::backend
+              Index[("FTS5 Segments\nAtomic snapshot")]:::database
+              Webhook["Alert Sink\nLag & DLQ hooks"]:::external
+              Worker --> Index
+              Worker -. "lag > 30s" .-> Webhook
+            end
+
+            Auth --> API
+            Primary -- "poll outbox" --> Worker
+        </script>
+      </div>
+
+      <h3 class="h3 tp-sub" id="arch-sequence">Publish-to-query sequence</h3>
+      <div data-diagram data-title="Publish to query sequence" data-caption="The worker checks that no newer revision landed before swapping the FTS segment, so retries never regress search results.">
+        <script type="text/plain">
+          sequenceDiagram
+            accTitle: Publish to query sequence
+            accDescr: Shows the synchronous publish commit followed by asynchronous indexing and a subsequent full-text search query.
+            participant C as Client
+            participant A as Publish API
+            participant D as Primary Store
+            participant W as Index Worker
+            C->>A: POST /v1/docs (version 42)
+            A->>D: Commit doc + outbox row
+            D-->>A: Committed (rev 42)
+            A-->>C: 201 Created (140 ms)
+            W->>D: Claim pending outbox batch
+            D-->>W: Doc v42 payload
+            W->>W: Strip HTML + build FTS segment
+            W->>D: Verify latest rev == 42
+            W-->>D: Swap segment + mark indexed
+            C->>A: GET /v1/search?q=rollback
+            A-->>C: Ranked hits + snippets (28 ms)
+        </script>
+      </div>
+
+      <h3 class="h3 tp-sub" id="arch-pipeline">Indexing pipeline</h3>
+      <div data-flow data-flow-src="PLAN.flow"></div>
+    </section>
+
+    <!-- 02 Approach & Trade-offs -->
+    <section id="options" class="tp-sec" data-toc-label="Options">
+      <h2 class="h2 stitch">Approach &amp; trade-offs</h2>
+      <p class="tp-intro">We benchmarked three search storage options against a 18,400-document staging snapshot (64 MB of HTML) on a 4-vCPU host. Embedded SQLite FTS5 delivers sub-35 ms queries without introducing a second container.</p>
+
+      <h3 class="h3 tp-sub" id="opt-compare">Engine comparison</h3>
+      <div class="table-wrap" data-width="wide">
+        <table class="table compare">
+          <thead>
+            <tr>
+              <th>Option</th>
+              <th class="nowrap">Query p95</th>
+              <th>Ops footprint</th>
+              <th>Trade-offs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="rec">
+              <td>Embedded FTS5 + async worker</td>
+              <td class="nowrap">24–32 ms</td>
+              <td>One local file beside primary storage</td>
+              <td>
+                <ul>
+                  <li>Full rebuild from snapshots finishes in 11.4 s</li>
+                  <li>Keeps single-process deploy and backups intact</li>
+                  <li>Bounded to single-node disk and memory I/O</li>
+                </ul>
+              </td>
+            </tr>
+            <tr>
+              <td>In-memory inverted index</td>
+              <td class="nowrap">12–19 ms</td>
+              <td>Zero disk files</td>
+              <td>
+                <ul>
+                  <li>Fastest lookup below 25k documents</li>
+                  <li>Consumes ~420 MB resident RAM at year-2 scale</li>
+                  <li>Cold-start rebuild delays boot readiness by 18 s</li>
+                </ul>
+              </td>
+            </tr>
+            <tr>
+              <td>External search cluster</td>
+              <td class="nowrap">18–35 ms</td>
+              <td>Separate cluster + sync daemon</td>
+              <td>
+                <ul>
+                  <li>Supports multi-region sharding and vector search</li>
+                  <li>Adds container orchestration, TLS certs, and drift alerts</li>
+                  <li>Excessive operational cost for an 18k-doc catalog</li>
+                </ul>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="h3 tp-sub" id="opt-impact">What changes for users</h3>
+      <div class="ba">
+        <figure class="before">
+          <img src="shots/before.svg" loading="lazy" width="640" height="340" alt="Before: synchronous publish blocks for 1.92 seconds and title-only search returns zero results for body terms">
+          <figcaption>Publish waits 1.92 s for inline parsing, and queries only match titles and slugs.</figcaption>
+        </figure>
+        <figure class="after">
+          <img src="shots/after.svg" loading="lazy" width="640" height="340" alt="After: publish returns in 140 milliseconds and full-text search returns highlighted body snippets in 28 milliseconds">
+          <figcaption>Publish commits in 140 ms; queries rank body text and show highlighted snippets.</figcaption>
+        </figure>
+      </div>
+
+      <div class="delta tp-gap">
+        <div class="changes">
+          <h4>What changes</h4>
+          <ul>
+            <li>Publish endpoints return right after committing the snapshot and outbox row.</li>
+            <li>Search matches headings and body text, returning plain-text snippets with highlight offsets.</li>
+            <li>The server exposes outbox depth and lag seconds on <code>/metrics</code>.</li>
+          </ul>
+        </div>
+        <div class="stays">
+          <h4>What stays the same</h4>
+          <ul>
+            <li>Single-container deployment with no external database or message broker.</li>
+            <li>Existing publish URLs, immutable snapshot layout, and auth scopes are untouched.</li>
+            <li>Backup and restore procedures remain a single-volume copy.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 Implementation sketch -->
+    <section id="implementation" class="tp-sec" data-toc-label="Implementation">
+      <h2 class="h2 stitch">Implementation sketch</h2>
+      <p class="tp-intro">The critical invariant lives in <code>src/indexer/worker.ts</code>: before committing a freshly built FTS segment, the worker checks that the document's live revision still matches the claimed outbox job. Highlighted lines show the staleness guard and atomic swap.</p>
+      <pre data-lang="ts" data-numbers data-start="42" data-lines="45-48,54" data-copy>export async function indexOutboxJob(job: OutboxJob, store: Store, fts: FtsIndex) {
+  const doc = await store.readSnapshot(job.docId, job.revision);
+  const text = extractVisibleText(doc.files, { maxBytes: 256 * 1024 });
+  const current = await store.getMetadata(job.docId);
+  if (!current || current.revision !== job.revision) {
+    await store.completeOutbox(job.id, "superseded");
+    return { status: "discarded", docId: job.docId };
+  }
+
+  const segment = buildSegment(doc.slug, current.title, text);
+  // Swap FTS segment and close outbox row in one transaction
+  await store.transaction(async (tx) => {
+    await fts.swapSegment(tx, job.docId, segment);
+    await tx.completeOutbox(job.id, "indexed");
+  });
+  return { status: "indexed", docId: job.docId, bytes: text.length };
+}</pre>
+    </section>
+
+    <!-- 04 Risks -->
+    <section id="risks" class="tp-sec" data-toc-label="Risks">
+      <h2 class="h2 stitch">Risks &amp; mitigations</h2>
+      <p class="tp-intro">Because the FTS5 file is strictly derived from immutable primary snapshots, failure modes center on stale writes, queue bursts, and snippet safety rather than data loss.</p>
+      <div data-risks data-risks-src="PLAN.risks"></div>
+    </section>
+
+    <!-- 05 Decisions -->
+    <section id="decisions" class="tp-sec" data-chapter data-toc-label="Decisions">
+      <h2 class="h2 stitch">Decisions for approval</h2>
+      <p class="tp-intro">Each decision below is self-contained with its current state, impact, evidence, and trade-offs. Pick your choice and press <b>I'm done</b>; answers save directly on this page and reach the agent.</p>
+      <div data-questions-src="PLAN.questions"></div>
+    </section>
+
+    <!-- 06 Rollout checklist -->
+    <section id="rollout" class="tp-sec" data-toc-label="Rollout">
+      <h2 class="h2 stitch">Rollout checklist</h2>
+      <p class="tp-intro">Shared pre-launch checklist split between steps only you can perform (approvals, secrets, flag cutover) and steps the agent will run automatically.</p>
+      <div data-steps-src="PLAN.todo"></div>
+    </section>
+
+    <footer class="foot-note" data-ref-only>
+      Reference artifact · source <code>examples/reference/ref-technical-plan</code> · composable technical plan with Mermaid diagrams, comparison table, before/after, risks, decisions, and rollout to-dos. Built with the reference kit.
+    </footer>
+  </main>
+</div>
+</body>
+</html>

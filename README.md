@@ -47,15 +47,15 @@ Anything an agent would otherwise dump into a chat, as a page you can read, answ
 
 > **Publish anything that runs in a browser.** Any static folder works: a single hand-written HTML file, a React, Vue or Svelte build, a generated report, a slide deck, a prototype with its own JavaScript, images, video, fonts or WebAssembly. Files are served exactly as uploaded, with no framework, template or content rules. The references below are optional starting points, not a format you have to follow.
 
-For common jobs there is a polished reference on the server that agents copy and fill in:
+For common jobs the server ships composable reference artifacts and a shared kit — agents download the closest starting shell for fresh `kit/`, drop any scaffolding that doesn't fit, and combine blocks from any reference or the live `kit.html` catalog:
 
 | Use case | What the page does | Starts from |
 |---|---|---|
-| **Planning** | A plan deck, open questions you answer with a click (option cards with trade-offs and a recommended default), options weighed in a decision record, scope cut to fit | `ref-plan-deck`, `ref-decision-questionnaire`, `ref-decision-record`, `ref-scope-slicer`, `ref-prototype-variants` |
+| **Planning** | A scrollable technical plan or RFC (architecture, trade-offs, risks, decisions, work plan), a plan deck, open questions you answer with a click (option cards with trade-offs and a recommended default), options weighed in a decision record, scope cut to fit | `ref-technical-plan`, `ref-plan-deck`, `ref-decision-questionnaire`, `ref-decision-record`, `ref-scope-slicer`, `ref-prototype-variants` |
 | **Progress tracking** | A live run log the agent updates while it works; blockers you answer on the page; a runbook you and the agent tick off together; a bug investigation with hypotheses, evidence, root cause and fix | `ref-live-run-log`, `ref-runbook`, `ref-debug-notebook` |
 | **Code review** | A change explained with its reasoning, screenshots and short diffs, decisions you confirm or overrule and a verdict; findings on annotated screenshots; a walkthrough with a verdict per chapter; before/after diffs to approve | `ref-code-review`, `ref-implementation-review`, `ref-code-walkthrough`, `ref-visual-regression` |
 | **Results and evidence** | The agent's proof of done: criteria linked to the checks that prove them, before/after, what was restored, and your sign-off | `ref-results-evidence` |
-| **Reporting** | Multi-page reports with charts and table views, test and performance results against budgets, a weekly digest | `ref-ops-report`, `ref-test-report`, `ref-weekly-digest` |
+| **Reporting** | Interactive analytics and telemetry dashboards (Apache ECharts combo, `dataZoom`, heatmap, radar, sparklines), multi-page reports with charts and table views, test and performance results against budgets, a weekly digest | `ref-analytics-dashboard`, `ref-ops-report`, `ref-test-report`, `ref-weekly-digest` |
 | **Feature tours and showcases** | A guided tour of a product or a release: real screenshots with callouts, paths per role, a player that walks every feature | `ref-feature-tour` |
 | **User guides** | Step-by-step processes on real screenshots for the people who use a product, searchable, in two languages, with a question box per topic | `ref-user-guide` |
 | **Explaining a system** | Architecture tours with clickable diagrams, a map of an unfamiliar codebase | `ref-architecture-tour`, `ref-codebase-map` |
@@ -143,18 +143,18 @@ Then ask your agent for a plan, a review or a report "as an artifact". Open <htt
 
 <img src="docs/media/feedback.webp" alt="artifact feedback in a terminal showing a reader's comment and the agent's reply" width="100%">
 
-### A reference collection agents copy from
+### A composable reference collection
 
 <img src="docs/media/collection.webp" alt="The reference collection hub" width="100%">
 
-Every server ships **22 polished reference artifacts**, one per common job. Agents download the closest one, swap the content and publish; the plumbing (saving answers, comment threads, charts, print, phones) is already done. On a copy, the link back to the collection and the reference footer are hidden automatically.
+Every server ships **24 polished reference artifacts** (22 task examples plus the agent guide and CLI page). They are composable examples and starting shells, not rigid templates: agents download the closest one for fresh `kit/`, drop any custom scaffolding that doesn't fit, and mix blocks from any reference or the live `kit.html` catalog. The plumbing (saving answers, comment threads, charts, print, phones) is already done, and reference-only chrome hides automatically on copies.
 
 | Phase | References |
 |---|---|
-| **Plan** | Plan deck · Decision questionnaire · Prototype variants · Scope slicer · Decision record |
+| **Plan** | Technical plan · Plan deck · Decision questionnaire · Prototype variants · Scope slicer · Decision record |
 | **Build** | Live run log · Debug notebook · Runbook |
 | **Review** | Code review · Implementation review · Results and evidence · Code walkthrough · Visual regression · Test report |
-| **Report** | Multi-page report · Weekly digest |
+| **Report** | Analytics dashboard · Multi-page report · Weekly digest |
 | **Explain** | Feature tour · User guide · Architecture tour · Codebase map |
 | **Start here** | Guide for agents · CLI and skill install page |
 
@@ -309,7 +309,7 @@ More in [docs/agents.md](docs/agents.md).
 | [CLI reference](docs/cli.md) | Every command, configuration, profiles, exit codes |
 | [Agents](docs/agents.md) | Skill, MCP server, the feedback loop |
 | [Saved data](docs/saved-data.md) | Answers, comments and live state from pages and agents |
-| [Reference collection](docs/reference-collection.md) | The 22 references, the shared kit and its themes |
+| [Reference collection](docs/reference-collection.md) | The 24 references, the shared kit and its themes |
 | [Deployment](docs/deployment.md) | Docker, Compose, TLS, backups, upgrades |
 | [HTTP API](docs/api.md) | Routes, headers, errors |
 | [Release process](docs/release-process.md) | How releases are built and published |

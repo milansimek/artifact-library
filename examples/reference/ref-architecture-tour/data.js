@@ -1,17 +1,10 @@
 /* ==========================================================================
    ref-architecture-tour — all structured content lives here.
-   app.js renders the diagram, flow player and every table from window.TOUR.
+   app.js renders the component directory, [data-flow] cards and every table
+   from window.TOUR.
 
    Sourced from the Artifact Library repository at version 0.4.0 (API version 1).
    Every component cites its files.
-
-   Coordinates
-     components[].at.wide   = [x, y, w, h] in the 1000-wide desktop viewBox
-     components[].at.narrow = [x, y, w, h] in the 360-wide phone viewBox
-   Wire ports are "componentId:side[:fraction]" — side is t, r, b or l and
-   fraction (0–1, default .5) picks the point along that side. Two ports on
-   the same side (e.g. l → l) bulge outward. Set narrow:false to hide a wire
-   on phones when it cannot be routed cleanly.
    ========================================================================== */
 window.TOUR = {
   meta: {
@@ -30,24 +23,9 @@ window.TOUR = {
     { k: "Writes", v: "Open by default; set ARTIFACT_TOKEN to require a bearer token for publishing, metadata, previews, archive and purge. Reading and readers' answers/comments stay open" },
   ],
 
-  zones: {
-    wide: [
-      { label: "Your machine", x: 8, y: 6, w: 194, h: 444 },
-      { label: "Server · Docker container", x: 226, y: 6, w: 528, h: 444 },
-      { label: "Browser", x: 776, y: 6, w: 216, h: 444 },
-    ],
-    narrow: [
-      { label: "Your machine", x: 2, y: 4, w: 356, h: 172 },
-      { label: "Server · Docker container", x: 2, y: 186, w: 356, h: 360 },
-      { label: "Browser", x: 2, y: 556, w: 356, h: 96 },
-    ],
-  },
-  viewBox: { wide: [-4, -14, 1004, 468], narrow: [-34, 0, 428, 660] },
-
   components: [
     {
-      id: "agent", name: "Agent + skill", short: "Agent + skill", kind: "client", file: "SKILL.md",
-      at: { wide: [20, 40, 170, 66], narrow: [12, 30, 160, 56] },
+      id: "agent", name: "Agent + skill", kind: "client", file: "SKILL.md",
       summary: "Coding agents (Claude Code, OpenCode, Codex…) learn the workflow from the bundled skill and drive the CLI with --json, or call the same operations through `artifact mcp`.",
       does: [
         "Searches existing work before creating new artifacts",
@@ -60,8 +38,7 @@ window.TOUR = {
       config: [],
     },
     {
-      id: "cli", name: "artifact CLI", short: "artifact CLI", kind: "client", file: "src/cli.ts",
-      at: { wide: [20, 150, 170, 66], narrow: [188, 30, 160, 56] },
+      id: "cli", name: "artifact CLI", kind: "client", file: "src/cli.ts",
       summary: "Packs a directory, uploads it with an idempotency key, and remembers which slug and revision a directory belongs to.",
       does: [
         "Resolves the server: --server or --profile › ARTIFACT_SERVER_URL › active profile › saved server › tracked directory",
@@ -74,8 +51,7 @@ window.TOUR = {
       config: ["ARTIFACT_SERVER_URL", "ARTIFACT_TOKEN", "ARTIFACT_CONFIG_DIR", "ARTIFACT_STATE_DIR", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "APPDATA / LOCALAPPDATA (Windows)"],
     },
     {
-      id: "local", name: "Local CLI state", short: "Local state", kind: "data", file: "XDG config + state",
-      at: { wide: [20, 370, 170, 66], narrow: [12, 106, 160, 56] },
+      id: "local", name: "Local CLI state", kind: "data", file: "XDG config + state",
       summary: "Small JSON files that make the CLI safe to re-run: servers and tokens, per-directory tracking, and saved uploads.",
       does: [
         "config.json holds the default server, named profiles and write tokens per origin (mode 600, masked in config show)",
@@ -87,8 +63,7 @@ window.TOUR = {
       config: ["ARTIFACT_CONFIG_DIR", "ARTIFACT_STATE_DIR"],
     },
     {
-      id: "api", name: "HTTP API · Fastify", short: "HTTP API", kind: "server", file: "src/app.ts",
-      at: { wide: [240, 40, 325, 66], narrow: [12, 206, 224, 56] },
+      id: "api", name: "HTTP API · Fastify", kind: "server", file: "src/app.ts",
       summary: "One Fastify app serves the JSON API, the library page, the toolbar script and every artifact file. Errors are always { error: { code, message } }.",
       does: [
         "Checks the optional write token on routes that change artifacts (one onRequest hook, routes opt in)",
@@ -101,8 +76,7 @@ window.TOUR = {
       config: ["PORT", "HOST", "PUBLIC_BASE_URL", "LOG_LEVEL", "ARTIFACT_TOKEN"],
     },
     {
-      id: "catalog", name: "Catalog query", short: "Catalog", kind: "server", file: "src/catalog.ts",
-      at: { wide: [590, 40, 150, 66], narrow: [248, 206, 100, 56] },
+      id: "catalog", name: "Catalog query", kind: "server", file: "src/catalog.ts",
       summary: "Filters, sorts and paginates the in-memory catalog that Storage keeps of every artifact's latest metadata.",
       does: [
         "Every search word must match slug, title or description",
@@ -115,8 +89,7 @@ window.TOUR = {
       config: [],
     },
     {
-      id: "storage", name: "Storage", short: "Storage", kind: "server", file: "src/storage.ts",
-      at: { wide: [240, 150, 150, 66], narrow: [12, 294, 104, 56] },
+      id: "storage", name: "Storage", kind: "server", file: "src/storage.ts",
       summary: "The only writer. Serialises work per operation and per slug, journals each commit, and replays an interrupted commit at startup.",
       does: [
         "Idempotency: sha256(key) + request fingerprint → same result or IDEMPOTENCY_CONFLICT",
@@ -130,8 +103,7 @@ window.TOUR = {
       config: ["DATA_DIR"],
     },
     {
-      id: "previews", name: "Preview worker", short: "Previews", kind: "server", file: "src/previews.ts",
-      at: { wide: [415, 150, 150, 66], narrow: [128, 294, 104, 56] },
+      id: "previews", name: "Preview worker", kind: "server", file: "src/previews.ts",
       summary: "A single in-process queue that screenshots each new version with headless Chromium through the server's own HTTP port.",
       does: [
         "Requests pages with X-Artifact-Render-Mode: preview, so no toolbar is injected",
@@ -143,8 +115,7 @@ window.TOUR = {
       config: ["PREVIEWS (false in the slim image)", "PLAYWRIGHT_BROWSERS_PATH"],
     },
     {
-      id: "serving", name: "Serving + toolbar", short: "Serving", kind: "server", file: "src/serving.ts",
-      at: { wide: [590, 150, 150, 66], narrow: [244, 294, 104, 56] },
+      id: "serving", name: "Serving + toolbar", kind: "server", file: "src/serving.ts",
       summary: "Streams snapshot files, injecting the toolbar script into HTML responses on the fly. Stored bytes never change.",
       does: [
         "Inserts <script src=/_artifact/notice.js> before </body> while streaming",
@@ -156,8 +127,7 @@ window.TOUR = {
       config: [],
     },
     {
-      id: "archive", name: "Archive (tar.gz)", short: "Archive", kind: "shared", file: "src/archive.ts",
-      at: { wide: [240, 260, 150, 66], narrow: [12, 382, 104, 56] },
+      id: "archive", name: "Archive (tar.gz)", kind: "shared", file: "src/archive.ts",
       summary: "Shared by CLI and server: lists files with ignore rules, packs deterministic tarballs, and extracts with strict path checks.",
       does: [
         "Excludes .git/ and .artifactignore by default, plus --exclude patterns",
@@ -170,8 +140,7 @@ window.TOUR = {
       config: ["MAX_UPLOAD_BYTES", "MAX_FILES"],
     },
     {
-      id: "data", name: "/data volume", short: "/data volume", kind: "data", file: "artifacts/ · staging/ · operations/ · previews/",
-      at: { wide: [240, 370, 500, 66], narrow: [12, 470, 336, 56] },
+      id: "data", name: "/data volume", kind: "data", file: "artifacts/ · staging/ · operations/ · previews/",
       summary: "Everything the server knows. Back it up by stopping the container and copying the whole volume.",
       does: [
         "artifacts/<slug>/artifact.json plus versions/<n>/version.json and files/",
@@ -186,8 +155,7 @@ window.TOUR = {
       config: ["DATA_DIR"],
     },
     {
-      id: "library", name: "Library page", short: "Library", kind: "browser", file: "src/library.ts",
-      at: { wide: [790, 40, 190, 66], narrow: [12, 576, 160, 56] },
+      id: "library", name: "Library page", kind: "browser", file: "src/library.ts",
       summary: "The homepage at /: grid and list views, search, sort, time filter and server-made previews.",
       does: [
         "Calls GET /api/v1/artifacts with q, sort, updatedSince, cursor",
@@ -199,8 +167,7 @@ window.TOUR = {
       config: [],
     },
     {
-      id: "viewer", name: "Viewer + toolbar", short: "Viewer", kind: "browser", file: "/_artifact/notice.js",
-      at: { wide: [790, 150, 190, 66], narrow: [188, 576, 160, 56] },
+      id: "viewer", name: "Viewer + toolbar", kind: "browser", file: "/_artifact/notice.js",
       summary: "Your artifact running in the browser, with a shadow-DOM toolbar to switch versions, copy links and download.",
       does: [
         "Polls /api/v1/artifacts/<slug> (25 s, backing off to 5 min on failures) and on tab focus",
@@ -213,8 +180,7 @@ window.TOUR = {
       config: [],
     },
     {
-      id: "seed", name: "Seeding", short: "Seeding", kind: "server", file: "src/seed.ts",
-      at: { wide: [445, 260, 115, 66], narrow: [146, 382, 86, 56] },
+      id: "seed", name: "Seeding", kind: "server", file: "src/seed.ts",
       summary: "Before the server listens, it publishes the default artifacts shipped in its image: the agent guide, the reference collection and the CLI page.",
       does: [
         "Creates a default artifact that is missing",
@@ -226,8 +192,7 @@ window.TOUR = {
       config: ["SEED", "SEED_DIR"],
     },
     {
-      id: "artdata", name: "Artifact data", short: "Saved data", kind: "server", file: "src/data.ts",
-      at: { wide: [590, 260, 125, 66], narrow: [244, 382, 86, 56] },
+      id: "artdata", name: "Artifact data", kind: "server", file: "src/data.ts",
       summary: "Small JSON documents beside an artifact, outside its versions: answers, comment threads, review verdicts and live state.",
       does: [
         "Per-key locks and revisions; expectedRevision 0 means “must not exist yet”",
@@ -240,134 +205,134 @@ window.TOUR = {
     },
   ],
 
-  wires: [
-    { id: "agent-cli", from: "agent:b", to: "cli:t", label: "runs --json", narrowFrom: "agent:r", narrowTo: "cli:l" },
-    { id: "cli-local", from: "cli:b", to: "local:t", label: "config · tracking · saved upload", narrowFrom: "cli:b:0.12", narrowTo: "local:r" },
-    { id: "cli-archive", from: "cli:r:0.72", to: "archive:l", label: "list & pack", narrow: false },
-    { id: "cli-api", from: "cli:r:0.28", to: "api:l", label: "HTTP · tar.gz", lo: [-30, -14], narrowFrom: "cli:b:0.6", narrowTo: "api:t:0.9" },
-    { id: "api-catalog", from: "api:r", to: "catalog:l", label: "query", lo: [0, 0], nlo: [0, -40] },
-    { id: "api-storage", from: "api:b:0.2", to: "storage:t", label: "publish · metadata", lo: [14, 0], narrowFrom: "api:b:0.15" },
-    { id: "api-previews", from: "api:b:0.75", to: "previews:t", label: "enqueue", narrowFrom: "api:b:0.75" },
-    { id: "api-serving", from: "api:b:0.97", to: "serving:t:0.3", label: "file routes", narrowTo: "serving:t:0.2" },
-    { id: "previews-serving", from: "previews:r", to: "serving:l", label: "render (preview mode)" },
-    { id: "storage-archive", from: "storage:b", to: "archive:t", label: "extract to staging" },
-    { id: "archive-data", from: "archive:b", to: "data:t:0.15", label: "files + sha256", narrowTo: "data:t:0.17" },
-    { id: "storage-data", from: "storage:l", to: "data:l", label: "journal + JSON", narrow: false },
-    { id: "previews-data", from: "previews:b:0.1", to: "data:t:0.38", label: "preview.png", narrowFrom: "previews:b:0.08", narrowTo: "data:t:0.37" },
-    { id: "serving-data", from: "serving:b:0.9", to: "data:t:0.97", label: "read snapshot", narrowFrom: "serving:b:0.92", narrowTo: "data:t:0.975" },
-    { id: "seed-storage", from: "seed:t:0.3", to: "storage:r:0.75", label: "publish defaults", narrow: false },
-    { id: "viewer-artdata", from: "viewer:b:0.3", to: "artdata:r", label: "answers · comments", narrow: false },
-    { id: "artdata-data", from: "artdata:b", to: "data:t:0.82", label: "data/*.json", narrowTo: "data:t:0.69" },
-    { id: "library-api", from: "library:t", to: "api:t:0.6", label: "GET /api/v1/artifacts", narrowFrom: "library:l", narrowTo: "api:l", nlo: [60, 122] },
-    { id: "serving-viewer", from: "serving:r", to: "viewer:l", label: "HTML + toolbar", narrowFrom: "serving:r", narrowTo: "viewer:r" },
-  ],
-
   flows: [
     {
       id: "publish",
       name: "Publish",
       title: "What happens when you run artifact publish",
       command: "artifact publish ./out --slug migration-plan --title \"Database migration plan\" --json",
-      steps: [
-        { t: "Resolve the server", on: ["agent", "cli", "local"], wires: ["agent-cli", "cli-local"], files: ["src/cli.ts"],
-          b: "The CLI picks the origin from --server or --profile, then ARTIFACT_SERVER_URL, then the active profile or saved server. If that server needs a write token, it takes --token, ARTIFACT_TOKEN or the token saved for that origin." },
-        { t: "List and check files", on: ["cli", "archive"], wires: ["cli-archive"], files: ["src/archive.ts", "src/client.ts"],
-          b: "listFiles() walks the directory, skipping .git/, .artifactignore rules and --exclude patterns. Symlinks and special files abort the publish, and the entry (index.html by default) must exist." },
-        { t: "Check the server's limits", on: ["cli", "api"], wires: ["cli-api"], files: ["src/client.ts"],
-          b: "GET /api/v1/server advertises auth and limits. With 600 files against a MAX_FILES of 500, or more bytes than MAX_UPLOAD_BYTES, the CLI stops here with TOO_MANY_FILES or UPLOAD_TOO_LARGE before packing anything." },
-        { t: "Save the upload first", on: ["cli", "local", "archive"], wires: ["cli-local", "cli-archive"], files: ["src/client.ts"],
-          b: "packArchive() streams a gzip tarball to ~/.local/state/artifact/operations/<key>/upload.tar.gz with operation.json, both fsynced. The key is a fresh UUID used as Idempotency-Key." },
-        { t: "POST the tarball", on: ["cli", "api"], wires: ["cli-api"], files: ["src/client.ts", "src/app.ts"],
-          b: "POST /api/v1/artifacts with Content-Type application/gzip, X-Artifact-Slug, URI-encoded title and description, X-Artifact-Entry, X-Artifact-Notice and, when needed, Authorization: Bearer. A server with ARTIFACT_TOKEN answers 401 AUTH_REQUIRED or 403 AUTH_INVALID before reading the body. Network errors and 5xx retry up to 3 times (250 ms, 500 ms)." },
-        { t: "Extract into staging", on: ["api", "storage", "archive", "data"], wires: ["api-storage", "storage-archive", "archive-data"], files: ["src/storage.ts", "src/archive.ts"],
-          b: "The body is gunzipped and untarred straight into /data/staging/<uuid>/files. Every path is validated, every file hashed with sha256 and fsynced; duplicates and size mismatches are rejected. The server enforces the upload limits again while extracting and removes staging if one is passed (413)." },
-        { t: "Deduplicate the request", on: ["storage", "data"], wires: ["storage-data"], files: ["src/storage.ts"],
-          b: "operationId = sha256(Idempotency-Key). If operations/<id>.json exists with the same fingerprint, the saved result is returned; a different fingerprint is IDEMPOTENCY_CONFLICT (409). Work is then locked per slug." },
-        { t: "Check the slug and content", on: ["storage"], wires: [], files: ["src/storage.ts", "src/shared.ts"],
-          b: "Creating an existing slug fails with ARTIFACT_EXISTS (409). If the content digest equals the latest version's, nothing new is stored and the response says unchanged: true." },
-        { t: "Commit atomically", on: ["storage", "data"], wires: ["storage-data"], files: ["src/storage.ts", "src/fs.ts", "src/html-metadata.ts"],
-          b: "Title and description fall back to <title> and <meta name=description>. version.json is written, a pending.json journal recorded, staging renamed to versions/<n>, then artifact.json and the operation record land. A crash mid-way is replayed by initialize()." },
-        { t: "Respond and queue a preview", on: ["api", "previews", "cli"], wires: ["cli-api", "api-previews"], files: ["src/app.ts"],
-          b: "201 with { slug, version, revision, unchanged, url, versionUrl }. A preview job is queued in the background; if that fails it is logged, never surfaced as a publish error." },
-        { t: "Track the directory", on: ["cli", "local"], wires: ["cli-local"], files: ["src/client.ts"],
-          b: "The CLI writes directories/<sha256(path)>.json with slug, version and revision so later updates know what they are based on, then deletes the saved tarball." },
-        { t: "Render the preview", on: ["previews", "serving", "data"], wires: ["previews-serving", "previews-data", "serving-data"], files: ["src/previews.ts", "src/serving.ts"],
-          b: "Chromium loads the entry page at 960 × 600 with X-Artifact-Render-Mode: preview (no toolbar), waits for fonts and images, then writes preview.png and status.json: ready." },
-      ],
+      spec: {
+        rows: [
+          {
+            label: "1. CLI · resolve, validate and stage locally",
+            steps: [
+              { title: "Resolve server & token", text: "Picks origin (--server, --profile, env or saved server) and matching write token.", files: ["src/cli.ts"] },
+              { title: "Walk and check files", text: "Applies .artifactignore and --exclude, rejects symlinks, verifies the entry file.", files: ["src/archive.ts", "src/client.ts"] },
+              { title: "Check server limits", text: "GET /api/v1/server verifies file count and byte limits before packing anything.", files: ["src/client.ts"] },
+              { title: "Save tarball first", text: "Streams tar.gz + operation.json to local state with a fresh Idempotency-Key.", files: ["src/client.ts"] },
+            ],
+          },
+          {
+            label: "2. Server · extract, deduplicate and commit",
+            steps: [
+              { title: "POST the tarball", text: "Streams application/gzip with metadata headers; retries 5xx and network errors 3×.", files: ["src/client.ts", "src/app.ts"] },
+              { title: "Extract to staging", text: "Untars into /data/staging/<uuid>, validates every path, hashes with sha256 and fsyncs.", files: ["src/storage.ts", "src/archive.ts"] },
+              { title: "Deduplicate & lock", text: "Checks operations/<sha256(key)>.json, locks per slug, and skips identical digests.", files: ["src/storage.ts", "src/shared.ts"] },
+              { title: "Commit atomically", text: "Writes pending.json journal, renames staging into versions/<n>, then commits artifact.json.", files: ["src/storage.ts", "src/fs.ts"], highlight: true, tag: "Atomic", tagTone: "accent" },
+            ],
+          },
+          {
+            label: "3. Finish · respond, track and preview",
+            steps: [
+              { title: "Return 201 + queue preview", text: "Returns { slug, version, revision, url, versionUrl } and queues a background preview.", files: ["src/app.ts"] },
+              { title: "Track local directory", text: "Writes directories/<hash>.json with slug and revision, then deletes the saved tarball.", files: ["src/client.ts"] },
+              { title: "Render preview PNG", text: "Chromium loads the entry page with X-Artifact-Render-Mode: preview and writes preview.png.", files: ["src/previews.ts", "src/serving.ts"], tag: "Async" },
+            ],
+          },
+        ],
+        caption: "If the process crashes mid-commit, Storage.initialize() replays pending.json on restart; if the HTTP response is lost, artifact retry resends the saved tarball safely.",
+      },
     },
     {
       id: "conflict",
       name: "Update conflict",
       title: "An update that hits REVISION_CONFLICT",
       command: "artifact update migration-plan ./out --message \"Added rollout checklist\" --json",
-      steps: [
-        { t: "Choose the expected revision", on: ["cli", "local"], wires: ["cli-local"], files: ["src/cli.ts"],
-          b: "--expected-revision wins; otherwise the tracked revision for this directory (same slug and server); otherwise the current remote revision from GET /api/v1/artifacts/<slug>." },
-        { t: "Send it with the upload", on: ["cli", "api"], wires: ["cli-api"], files: ["src/client.ts", "src/app.ts"],
-          b: "POST /api/v1/artifacts/<slug>/versions with X-Expected-Revision. Updates without it fail with EXPECTED_REVISION_REQUIRED." },
-        { t: "Storage compares revisions", on: ["api", "storage", "data"], wires: ["api-storage", "storage-data"], files: ["src/storage.ts"],
-          b: "Inside the per-slug lock the current artifact.json is read. Someone published or edited metadata since you last looked, so revision 5 ≠ expected 4." },
-        { t: "409 and exit code 2", on: ["api", "cli"], wires: ["cli-api"], files: ["src/storage.ts", "src/cli.ts"],
-          b: "The server answers REVISION_CONFLICT: “Expected revision 4, current revision is 5”. The CLI prints the error (JSON on stderr with --json) and exits 2. Nothing was written." },
-        { t: "Inspect what changed", on: ["cli", "api", "serving", "data"], wires: ["cli-api", "api-serving", "serving-data"], files: ["src/cli.ts", "src/app.ts"],
-          b: "artifact info shows the new revision; artifact diff <slug> --local ./out compares your files to the latest snapshot, and download --out ./fresh fetches it untouched." },
-        { t: "Reconcile, then update explicitly", on: ["cli", "api", "storage"], wires: ["cli-api", "api-storage"], files: ["src/cli.ts"],
-          b: "Merge the newer work into your directory and re-run update with --expected-revision 5. Never just bump the number: that silently overwrites someone else's snapshot." },
-      ],
+      spec: {
+        rows: [
+          {
+            label: "1. Upload meets a newer revision",
+            steps: [
+              { title: "Pick expected revision", text: "Uses --expected-revision, the tracked directory revision, or GET /api/v1/artifacts/<slug>.", files: ["src/cli.ts"] },
+              { title: "Upload with revision", text: "POST /api/v1/artifacts/<slug>/versions carrying X-Expected-Revision.", files: ["src/client.ts", "src/app.ts"] },
+              { title: "409 REVISION_CONFLICT", text: "Inside the per-slug lock, current revision 5 ≠ expected 4. CLI exits 2; nothing is written.", files: ["src/storage.ts", "src/cli.ts"], tag: "Exit 2", tagTone: "warn" },
+            ],
+          },
+          {
+            label: "2. Inspect, reconcile and retry",
+            steps: [
+              { title: "Inspect remote changes", text: "Run artifact info, diff --local ./out or download --out ./fresh to compare.", files: ["src/cli.ts", "src/app.ts"] },
+              { title: "Merge locally", text: "Reconcile the newer snapshot into your working directory instead of blindly overwriting.", files: ["src/cli.ts"] },
+              { title: "Update with rev 5", text: "Re-run update with --expected-revision 5 once both changes are combined.", files: ["src/cli.ts", "src/storage.ts"], highlight: true },
+            ],
+          },
+        ],
+      },
     },
     {
       id: "view",
       name: "View in browser",
       title: "Opening a link and switching versions",
       command: "open https://artifacts.example.ts.net/artifacts/migration-plan/",
-      steps: [
-        { t: "Browse the library", on: ["library", "api", "catalog"], wires: ["library-api", "api-catalog"], files: ["src/library.ts", "src/catalog.ts"],
-          b: "The homepage calls GET /api/v1/artifacts?sort=updated-desc. Each row carries its preview state and previewUrl." },
-        { t: "Stable link redirects", on: ["viewer", "api"], wires: [], files: ["src/app.ts"],
-          b: "/artifacts/<slug>/ answers a no-store redirect to /artifacts/<slug>/_versions/<latest>/, keeping the sub-path and query string. Shared links therefore always open the newest snapshot." },
-        { t: "Serve the snapshot", on: ["api", "serving", "data"], wires: ["api-serving", "serving-data"], files: ["src/serving.ts"],
-          b: "serveFile() maps a trailing / to index.html, checks the file is in the version manifest, and streams it with an sha256 ETag. Non-HTML assets are cached as immutable." },
-        { t: "Inject the toolbar", on: ["serving", "viewer"], wires: ["serving-viewer"], files: ["src/serving.ts", "src/notice.ts"],
-          b: "For HTML a streaming transform inserts the notice.js script tag before </body>. The stored file is untouched; downloads and /files/ API reads return original bytes." },
-        { t: "Watch for new versions", on: ["viewer", "api"], wires: [], files: ["src/notice.ts"],
-          b: "The toolbar polls the artifact every 25 s (backing off to 5 min on failures) and when the tab regains focus. A newer version shows a banner with a link; the page never reloads itself." },
-        { t: "Archived? 410", on: ["api", "viewer"], wires: [], files: ["src/app.ts"],
-          b: "If the owner ran artifact archive, every page of the artifact answers 410 with a styled page that names the restore command; files, downloads and previews answer 410 ARTIFACT_ARCHIVED." },
-      ],
+      spec: {
+        rows: [
+          {
+            label: "1. Resolve link and stream snapshot",
+            steps: [
+              { title: "Browse the library", text: "Homepage calls GET /api/v1/artifacts?sort=updated-desc with preview states and URLs.", files: ["src/library.ts", "src/catalog.ts"] },
+              { title: "Stable link redirects", text: "/artifacts/<slug>/ returns a no-store redirect to /_versions/<latest>/, keeping path and query.", files: ["src/app.ts"] },
+              { title: "Stream snapshot file", text: "serveFile() verifies the manifest, sets a sha256 ETag, and caches non-HTML assets as immutable.", files: ["src/serving.ts"] },
+            ],
+          },
+          {
+            label: "2. Live toolbar and archived 410",
+            steps: [
+              { title: "Inject toolbar on the fly", text: "Streaming HTML transform adds /_artifact/notice.js before </body>; stored bytes stay untouched.", files: ["src/serving.ts", "src/notice.ts"], highlight: true },
+              { title: "Poll for new versions", text: "Toolbar polls every 25 s and on tab focus; shows a calm banner without reloading the page.", files: ["src/notice.ts"] },
+              { title: "Archived? 410 Gone", text: "Archived artifacts answer 410 with a styled page naming the exact restore command.", files: ["src/app.ts"], tag: "410" },
+            ],
+          },
+        ],
+      },
     },
     {
       id: "feedback",
       name: "Feedback loop",
       title: "A reader comments; the agent reads it and replies",
       command: "artifact feedback login-review --since 2h",
-      steps: [
-        { t: "The reader comments on the page", on: ["viewer", "artdata"], wires: ["viewer-artdata"], files: ["examples/reference/kit/kit-data.js", "src/app.ts"],
-          b: "Kit.comments POSTs to /api/v1/artifacts/<slug>/data/comments.<anchor>/items. No token is needed; a page can only write its own artifact's data (CROSS_ARTIFACT_WRITE otherwise)." },
-        { t: "Stored beside the artifact", on: ["artdata", "data"], wires: ["artdata-data"], files: ["src/data.ts"],
-          b: "Under a per-key lock the server appends an item with its own id, time and role, bumps the document revision and writes artifacts/<slug>/data/comments.<anchor>.json atomically. Versions are untouched." },
-        { t: "The agent reads it", on: ["agent", "cli", "api", "artdata"], wires: ["agent-cli", "cli-api"], files: ["src/cli.ts", "src/operations.ts"],
-          b: "artifact feedback <slug> lists every saved document and prints threads, answers and verdicts as a readable digest; --since keeps it to recent changes." },
-        { t: "The agent replies", on: ["cli", "api", "artdata", "data"], wires: ["cli-api", "artdata-data"], files: ["src/cli.ts", "src/data.ts"],
-          b: "artifact data append <slug> comments.<anchor> --item '{\"text\":\"Fixed in version 4\"}' --author \"Claude Code\" adds an item with role agent; update-item can mark the comment resolved." },
-        { t: "The page shows the reply", on: ["viewer", "artdata"], wires: ["viewer-artdata"], files: ["examples/reference/kit/kit-data.js"],
-          b: "Kit.data.watch polls the comments every 10 s while the tab is visible; the thread re-renders and the reply carries an Agent tag." },
-      ],
+      spec: {
+        rows: [
+          {
+            label: "1. Reader saves feedback on the page",
+            steps: [
+              { title: "POST from kit-data.js", text: "Kit.comments posts to /api/v1/artifacts/<slug>/data/comments.<anchor>/items (no token needed).", files: ["examples/reference/kit/kit-data.js", "src/app.ts"] },
+              { title: "Atomic write beside artifact", text: "Per-key lock appends server-stamped id, time and role to data/comments.<anchor>.json.", files: ["src/data.ts"], highlight: true },
+            ],
+          },
+          {
+            label: "2. Agent reads digest and replies",
+            steps: [
+              { title: "Read with feedback", text: "artifact feedback <slug> prints threads, answers, annotations and verdicts as one digest.", files: ["src/cli.ts", "src/operations.ts"] },
+              { title: "Append agent reply", text: "artifact data append adds an item with role: agent; update-item marks resolved.", files: ["src/cli.ts", "src/data.ts"] },
+              { title: "Page updates live", text: "Kit.data.watch polls every 10 s while visible and renders the reply with an Agent tag.", files: ["examples/reference/kit/kit-data.js"], tag: "Live", tagTone: "good" },
+            ],
+          },
+        ],
+      },
     },
     {
       id: "seeding",
       name: "First start",
       title: "A fresh server seeds its default artifacts",
       command: "docker run -p 3000:3000 -v artifacts:/data ghcr.io/milansimek/artifact-library",
-      steps: [
-        { t: "Read the seed", on: ["seed"], wires: [], files: ["src/seed.ts", "scripts/build-seed.mjs"],
-          b: "The image carries seed/<slug>/ for the agent guide, every reference artifact and the CLI page, each with artifact.json and files/. SEED=false skips all of this." },
-        { t: "Publish what is missing", on: ["seed", "storage", "archive", "data"], wires: ["seed-storage", "storage-archive", "archive-data"], files: ["src/seed.ts", "src/storage.ts"],
-          b: "Each missing slug goes through the normal publish path with an operation key derived from the release and file contents, so a crash and restart can't create duplicates." },
-        { t: "Leave people's changes alone", on: ["seed", "storage", "data"], wires: ["seed-storage"], files: ["src/seed.ts"],
-          b: "seed-state.json records the version and digest the server seeded. A newer image updates an artifact only if its latest version is still exactly that; edited, archived and purged artifacts are skipped with a logged reason." },
-        { t: "Then listen and render previews", on: ["api", "previews", "data"], wires: ["api-previews", "previews-data"], files: ["src/app.ts", "src/previews.ts"],
-          b: "Preview jobs queued during seeding start as soon as the server listens; the library shows placeholders until they are ready." },
-      ],
+      spec: {
+        steps: [
+          { title: "Read seed bundle", text: "Image ships seed/<slug>/ for the agent guide, references and CLI page (SEED=false skips).", files: ["src/seed.ts", "scripts/build-seed.mjs"] },
+          { title: "Publish missing slugs", text: "Uses the normal publish path with deterministic operation keys so restarts never duplicate.", files: ["src/seed.ts", "src/storage.ts"] },
+          { title: "Respect human edits", text: "seed-state.json tracks seeded digests; edited, archived or purged slugs are skipped.", files: ["src/seed.ts"], highlight: true },
+          { title: "Listen and preview", text: "Queued preview jobs start as soon as the server listens on port 3000.", files: ["src/app.ts", "src/previews.ts"] },
+        ],
+      },
     },
   ],
 

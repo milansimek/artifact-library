@@ -1,0 +1,41 @@
+/* Technical plan — page-only layout tweaks using kit tokens only. */
+.tp-hero {
+  padding-bottom: 28px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.tp-hero h1 {
+  margin-top: 12px;
+}
+.tp-hero .lead {
+  margin-top: 14px;
+  max-width: 68ch;
+}
+.tp-actions {
+  margin-top: 18px;
+}
+.tp-meta {
+  margin-top: 14px;
+}
+.tp-hero .stats {
+  margin-top: 22px;
+}
+
+.tp-sec {
+  padding-block: 24px 30px;
+  border-bottom: 1px solid var(--line);
+}
+.tp-sec:last-of-type {
+  border-bottom: 0;
+}
+.tp-intro {
+  margin: 10px 0 18px;
+  max-width: 68ch;
+  color: var(--muted);
+}
+.tp-sub {
+  margin: 26px 0 10px;
+}
+.tp-gap {
+  margin-top: 16px;
+}

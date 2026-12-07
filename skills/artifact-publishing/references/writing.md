@@ -2,7 +2,7 @@
 
 SKILL.md has the rules as a checklist. This file explains them with examples. The same guidance is published on every server at `<server>/artifacts/agent-guide/`.
 
-A good artifact is judged by one question: after a few minutes on the page, does the reader know what you did or propose, why, what it costs, and what you need from them? Styling comes from the kit. The content, structure and evidence are your job.
+A good artifact is judged by one question: after a few minutes on the page, does the reader know what you did or propose, why, what it costs, and what you need from them? Styling and interactive blocks come from `kit/`. References are examples and starting shells, not rigid 1:1 templates: download the closest reference (or `_template`) to get fresh `kit/` and a clean page shell (`header.topbar` + `nav.topnav[data-toc]` or `.shell` + collapsible `nav.side[data-toc]`), drop any custom `app.js`/`data.js` scaffolding that doesn't fit, and freely combine blocks from multiple references and `<server>/artifacts/reference-collection/kit.html` (the complete live catalog of every kit block). The content, structure and evidence are your job.
 
 ## 1. Know the reader before you write
 
@@ -112,7 +112,22 @@ When a chapter explains something with a shape, draw the shape. Use these kit bl
 | Open decisions | Questions with options, a default and trade-offs | `<div data-questions='{…}'>` or `data-questions-src` |
 | Steps the reader takes, or a procedure run together | A shared checklist with ticks, notes and progress | `<div data-steps='{…}'>` or `data-steps-src` |
 
-A chapter longer than about 300 words without any table, diagram, figure or list is a warning sign: find the structure in it.
+A chapter longer than about 300 words without any table, diagram, figure or list is a warning sign: find the structure in it. Plain tables inside `.table-wrap > table` get clean kit table styling even without `class="table"`, while `table.table.compare` adds comparison styling.
+
+### Mix and match blocks across references
+
+Every kit block works in any page shell. Browse `<server>/artifacts/reference-collection/kit.html` for the complete live catalog, or inspect how the flagship references combine them:
+
+| Chapter need | Kit block | Reference to inspect |
+|---|---|---|
+| Scrollable plan / architecture + trade-offs + risks + decisions + to-dos | `.shell` + `nav.side[data-toc]`, `[data-diagram]`, `table.table.compare`, `[data-risks]`, `[data-questions]`, `[data-steps]` | `ref-technical-plan` |
+| Interactive analytics / ECharts (combo, `dataZoom`, heatmap, radar) + sparklines | `[data-chart]` / `Kit.chart.echarts`, `Kit.chart.spark`, `.stats > .stat` | `ref-analytics-dashboard` |
+| Architecture diagrams, request flows, highlighted code | `[data-diagram]` (Dagre/ELK/sequence), `[data-flow]`, `pre[data-lang]` (Shiki) | `ref-architecture-tour`, `ref-technical-plan` |
+| Self-contained decision cards with context, evidence & verdict | `[data-questions]` (`details` + `why` + sketches) | `ref-decision-questionnaire`, `ref-technical-plan` |
+| Screenshot annotations, galleries & follow-up to-dos | `img[data-annotate]`, `[data-gallery]`, `[data-steps]` | `ref-implementation-review` |
+| Phased operational runbook | `[data-steps]` (`commands`, `expect`, `fail`) | `ref-runbook` |
+| Code diffs & what changes / stays the same | `[data-diff]`, `.delta` | `ref-code-review` |
+| Custom `d3` visualization (treemap, force graph, chord) | `Kit.libs.load("d3")` | `ref-codebase-map` |
 
 **Flow diagram** — steps left to right (top to bottom on phones):
 
@@ -221,7 +236,7 @@ Diagrams and the richer code colouring come from the artifact server (`/_artifac
 </div>
 ```
 
-A `git diff` works too (`data-patch`, with `range: [from, to]` to keep only some lines). Readers switch between Unified, Split and Result. `<pre data-lang="ts">` colours a plain code block. For a review built around such snippets, copy `ref-code-review`.
+A `git diff` works too (`data-patch`, with `range: [from, to]` to keep only some lines). Readers switch between Unified, Split and Result. `<pre data-lang="ts">` colours a plain code block. For a review built around such snippets, start from `ref-code-review` (or drop `[data-diff]` directly into any chapter).
 
 **Steps with files:**
 
@@ -280,7 +295,7 @@ Every decision must be **self-contained** so the reader gets the full picture im
 - **Overall verdict** when approval is needed (Approve / Approve with changes / Not yet, with a note).
 - Tell the reader that answers are saved and reach you: "Your answers are saved on this page; tell me when you're done."
 
-Use the kit's questions block (needs `kit/kit-data.js`): for a page of decisions start from `ref-decision-questionnaire`; for a few decisions inside a plan, review or report, put the block in that chapter. Never copy a questionnaire renderer into the page.
+Use the kit's questions block (needs `kit/kit-data.js`): for a page of decisions start from `ref-decision-questionnaire`; for decisions inside a plan, review or report, drop `[data-questions]` into that chapter (see `ref-technical-plan`). Never copy a questionnaire renderer into the page.
 
 ```html
 <section id="decisions"><h2>Decisions</h2>
@@ -305,7 +320,7 @@ Use the kit's questions block (needs `kit/kit-data.js`): for a page of decisions
 
 Long questions go in `data.js` (`data-questions-src="PLAN.questions"`). You can also pass rich `context` (paragraphs, `- ` bullets, `**bold**`, `` `code` ``, or an array of strings) or `contextHtml` when custom markup is needed. Options can carry a picture (`image`, `code` with `lang`, `html`); `heading: 2` when the questions are the page's chapters; `summary: false` and `finish: false` inside a longer page; `labels` renames the words (a code review uses Built / Agreed / Overruled). Answers save as `answer.<id>` (`choice`, `choiceLabel`, `followsRecommendation`, `note`), "I'm done" as `state.submitted`. Read them with `artifact feedback <slug>`, and answer a reader's note on the question it belongs to (`artifact data append <slug> comments.q-<id>`, or `updates` in the spec when you republish).
 
-**Steps for the reader.** When the reader has to do things (order a server, add a key, approve in another tool) or you run a procedure together, list them in the kit's steps block instead of a paragraph: one step per action, a title that is the action, why it matters, who does it (`owner`: *You*, *Agent*, a name), by when (`due`) and a `link` to where to do it; runbook steps add `commands`, the output to `expect` and what to do if it `fail`s. A page of steps starts from `ref-runbook`; a few to-dos go in a chapter of the plan or report. Never copy a checklist renderer into the page.
+**Steps for the reader.** When the reader has to do things (order a server, add a key, approve in another tool) or you run a procedure together, list them in the kit's steps block instead of a paragraph: one step per action, a title that is the action, why it matters, who does it (`owner`: *You*, *Agent*, a name), by when (`due`) and a `link` to where to do it; runbook steps add `commands`, the output to `expect` and what to do if it `fail`s. A page of steps starts from `ref-runbook`; to-dos inside a plan or report drop `[data-steps]` into a chapter (see `ref-technical-plan`). Never copy a checklist renderer into the page.
 
 ```html
 <section id="todo"><h2>What you need to do</h2>

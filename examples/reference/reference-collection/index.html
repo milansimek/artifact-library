@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Artifact Reference Collection</title>
-<meta name="description" content="Finished example artifacts to copy from — plan deck, implementation review, multi-page report, decision record, architecture tour and illustrated guides.">
+<meta name="description" content="Composable example artifacts and starting shells — technical plan, analytics dashboard, implementation review, decision questionnaire, architecture tour and the live kit.html block catalog.">
 <!--
   EDITING GUIDE
   - The list of artifacts lives in collection.js (one object per artifact). Add, remove or
@@ -87,8 +87,8 @@
   <div class="wrap hero-inner hero-grid2">
     <div>
       <div class="eyebrow rise">Artifact Library · Reference collection</div>
-      <h1 class="display rise" style="--i:1">Finished examples to <em>copy from</em></h1>
-      <p class="lead rise" style="--i:2">Each artifact here does one job well — asking for decisions, showing live progress, proving finished work, reviewing a change, reporting numbers or explaining a system. Many let readers answer, comment and approve right on the page, and the agent reads it back. Open one, download it, swap the content, publish.</p>
+      <h1 class="display rise" style="--i:1">Composable examples to <em>build from</em></h1>
+      <p class="lead rise" style="--i:2">References are polished examples and starting shells, not rigid single-use templates. Download the closest shell (or <code>_template</code>) for fresh <code>kit/</code>, drop any custom <code>app.js</code>/<code>data.js</code> scaffolding that doesn't fit, and freely combine blocks from multiple references and the live <a href="kit.html"><code>kit.html</code></a> catalog.</p>
       <div class="row rise" style="--i:3;margin-top:26px;--gap:12px">
         <a class="btn primary lg" href="#collection">Browse the collection</a>
         <a class="btn lg" href="/artifacts/agent-guide/">Read the agent guide</a>
@@ -117,19 +117,19 @@
   </section>
 
   <section class="wrap section" id="jobs">
-    <div class="section-head"><div><h2 class="h2 stitch">Which one do I copy?</h2><p>Start from the job, not the format. Agents: the <a href="/artifacts/agent-guide/">agent guide</a> has the same table plus the workflow.</p></div></div>
+    <div class="section-head"><div><h2 class="h2 stitch">Which one do I start from?</h2><p>Pick the closest shell for your job, then mix in blocks from any other reference or <a href="kit.html"><code>kit.html</code></a>. Agents: the <a href="/artifacts/agent-guide/">agent guide</a> has the block mix-and-match table plus the workflow.</p></div></div>
     <div class="jobs" id="job-list"></div>
   </section>
 
   <section class="wrap section" id="start">
-    <div class="section-head"><div><h2 class="h2 stitch">Start a new artifact</h2><p>Three steps from a reference to your own published page.</p></div></div>
+    <div class="section-head"><div><h2 class="h2 stitch">Start a new artifact</h2><p>Three steps from a starting shell to your own published page.</p></div></div>
     <div class="grid cols-2" style="--gap:28px;align-items:start">
       <ol class="steps">
-        <li><div><h4>Download the closest reference</h4><p>Every artifact downloads with its kit, fonts and data files — it works offline.</p><pre data-copy style="margin-top:10px">artifact download ref-ops-report --out ./my-report</pre></div></li>
-        <li><div><h4>Change the content, not the plumbing</h4><p>Each <code>index.html</code> opens with an <b>Editing guide</b> comment. Numbers and lists live in <code>data.js</code>; styles come from <code>kit/</code>.</p></div></li>
-        <li><div><h4>Publish under a new slug</h4><p>Pick a title and a one-sentence description; share the latest URL.</p><pre data-copy style="margin-top:10px">artifact publish ./my-report --slug q4-report \
-  --title "Q4 operations report" \
-  --description "Throughput, quality and staffing for Q4." --json</pre></div></li>
+        <li><div><h4>Download the closest starting shell</h4><p>Every download brings fresh <code>kit/</code>, Porcelain styles, fonts and navigation — it works offline. Never copy <code>kit/</code> from an older artifact.</p><pre data-copy style="margin-top:10px">artifact download ref-technical-plan --out ./my-plan</pre></div></li>
+        <li><div><h4>Compose the chapters your reader needs</h4><p>Keep <code>kit/</code> and the page shell, drop any custom <code>app.js</code>/<code>data.js</code> scaffolding that doesn't fit, and combine whichever blocks fit from other references and <a href="kit.html"><code>kit.html</code></a>.</p></div></li>
+        <li><div><h4>Publish under a new slug</h4><p>Pick a title and a one-sentence description; share the latest URL.</p><pre data-copy style="margin-top:10px">artifact publish ./my-plan --slug search-plan \
+  --title "Full-text search plan" \
+  --description "Architecture, trade-offs, risks, open decisions and rollout steps." --json</pre></div></li>
       </ol>
       <div class="stack" style="--gap:14px">
         <div class="callout"><b>Working in the repo?</b>The sources live in <code>examples/reference/</code>. <code>./publish.sh &lt;dir&gt;</code> bundles the shared kit and publishes or updates in one step. New servers seed this whole collection on first start.</div>
@@ -199,7 +199,7 @@ document.addEventListener("kit:ready", async () => {
   $("#m-saves").textContent = items.filter((i) => i.saves).length;
 
   // Hero fan: three previews
-  const fanPick = ["ref-implementation-review", "ref-live-run-log", "ref-ops-report", "ref-decision-questionnaire", "ref-code-walkthrough"];
+  const fanPick = ["ref-technical-plan", "ref-analytics-dashboard", "ref-implementation-review", "ref-live-run-log", "ref-ops-report"];
   const withPreview = items.filter(preview).sort((a, b) => (fanPick.indexOf(a.slug) + 1 || 99) - (fanPick.indexOf(b.slug) + 1 || 99));
   const fanItems = withPreview.length >= 3 ? withPreview : items;
   $("#fan").innerHTML = fanItems.slice(0, 3).map((it) => `<a href="${href(it)}" tabindex="-1">${preview(it) ? `<img src="${preview(it)}" alt="" loading="eager">` : `<div class="ph">${esc(it.category[0])}</div>`}<span>${esc(it.category)}</span></a>`).join("");

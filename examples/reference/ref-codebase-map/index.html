@@ -9,9 +9,15 @@
     data.js        GENERATED. Never edit by hand.
     notes.js       Hand-written: purpose of key files, area descriptions and the
                    "start reading here" path. Safe to edit; the script never touches it.
-    app.js         Renders treemap, module graph, reading path and hotspots.
-    style.css      Page-specific styles (treemap, graph, ramps).
+    app.js         Renders the D3 treemap (Kit.libs.load("d3")), kit charts,
+                   module graph, reading path and hotspots.
+    style.css      Page-specific styles (treemap, graph, fallback table).
     kit/           Shared design system copied in by ../publish.sh. Never edit here.
+
+  Mix and match
+    This page can be combined with any block from reference-collection/kit.html
+    (e.g. [data-diagram], [data-flow], [data-diff], [data-risks], [data-chart])
+    or other reference artifacts.
 
   Common changes
     • Point it at another repo   → copy this folder there and run build-data.py;
@@ -21,15 +27,15 @@
     • More hotspots              → HOTSPOTS constant at the top of app.js.
 
   Don't
-    • Colour tiles with raw hex: the churn ramp is --ramp-0…--ramp-5 in style.css
-      (separate light and dark steps); file types use kit series slots --s1…--s5.
+    • Colour tiles with raw hex: tile colours are read from kit tokens
+      (Kit.libs.color("--accent") and --s1…--s5) and redrawn on kit:theme.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Codebase map</title>
-<meta name="description" content="Map of the Artifact Library repository generated from git: treemap sized by lines and coloured by edits after creation, module import graph, reading path and hotspots.">
+<meta name="description" content="Map of the Artifact Library repository generated from git: D3 treemap sized by lines and coloured by edits after creation, module import graph, reading path and hotspots.">
 <link rel="stylesheet" href="kit/kit.css">
 <link rel="stylesheet" href="style.css">
 <script src="kit/kit.js" defer></script>
@@ -41,12 +47,7 @@
 <body>
 <header class="topbar">
   <a class="brand" href="#top"><i>M</i><span>Codebase map</span><small>artifact-library</small></a>
-  <nav class="topnav" aria-label="Sections">
-    <a href="#treemap">Treemap</a>
-    <a href="#modules">Modules</a>
-    <a href="#reading">Read first</a>
-    <a href="#hotspots">Hotspots</a>
-  </nav>
+  <nav class="topnav" aria-label="Chapters" data-toc></nav>
   <span class="spacer"></span>
   <a data-ref-only class="icon-btn" href="/artifacts/reference-collection/" title="All reference artifacts">Collection</a>
   <button class="icon-btn" type="button" data-theme-toggle></button>
@@ -62,9 +63,9 @@
 </section>
 
 <main>
-  <section class="wrap section" id="treemap">
+  <section class="wrap section" id="treemap" data-toc-label="Treemap">
     <div class="section-head">
-      <div><h2 class="h2 stitch">Treemap</h2><p>Area = lines of code. Grouped by top-level folder; the reference artifacts are grouped one folder each.</p></div>
+      <div><h2 class="h2 stitch">Treemap</h2><p>Area = lines of code (laid out with <code>d3.treemap</code>). Grouped by top-level folder; the reference artifacts are grouped one folder each.</p></div>
       <div class="tm-controls">
         <div class="seg" role="group" aria-label="Colour tiles by">
           <button type="button" data-color="edits" aria-pressed="true">Edits</button>
@@ -76,7 +77,7 @@
     </div>
     <ul class="legend tm-legend" id="tm-legend"></ul>
     <div class="tm-layout">
-      <div class="tm-frame"><div class="tm" id="tm" role="list" aria-label="Files sized by lines"></div></div>
+      <div class="tm-frame" id="tm-frame"><div class="tm" id="tm" role="list" aria-label="Files sized by lines"></div></div>
       <aside class="tm-detail panel" id="tm-detail" aria-live="polite"></aside>
     </div>
     <p class="muted tm-note" id="tm-note"></p>
@@ -89,7 +90,7 @@
     </div>
   </section>
 
-  <section class="wrap section" id="modules">
+  <section class="wrap section" id="modules" data-toc-label="Modules">
     <div class="section-head">
       <div><h2 class="h2 stitch">Modules</h2><p>Imports between <code>src/*.ts</code>. Entry points sit at the top, shared foundations at the bottom. Click a module to trace what it uses and what uses it.</p></div>
       <div class="g-legend"><span><i class="g-key"></i>import</span><span><i class="g-key dashed"></i>type-only import</span><span><i class="g-key entry"></i>entry point</span><span><i class="g-key gen"></i>generated</span></div>
@@ -100,12 +101,12 @@
     </div>
   </section>
 
-  <section class="wrap section" id="reading">
+  <section class="wrap section" id="reading" data-toc-label="Read first">
     <div class="section-head"><div><h2 class="h2 stitch">Start reading here</h2><p>The shortest path to understanding the service, in order. Each step opens the file on the map.</p></div></div>
     <ol class="steps reading" id="reading-list"></ol>
   </section>
 
-  <section class="wrap section" id="hotspots">
+  <section class="wrap section" id="hotspots" data-toc-label="Hotspots">
     <div class="section-head"><div><h2 class="h2 stitch">Hotspots</h2><p>Files edited most after they were written — the likeliest place for the next bug and the first place to review.</p></div></div>
     <div class="table-wrap"><table class="table" id="hot" data-sortable>
       <thead><tr><th data-sort>File</th><th data-sort>Area</th><th data-sort="num" class="num">Lines</th><th data-sort="num" class="num">Commits</th><th data-sort="num" class="num">Edits</th><th data-sort>Status</th></tr></thead>

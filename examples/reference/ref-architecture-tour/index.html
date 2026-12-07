@@ -3,41 +3,42 @@
   EDITING GUIDE — ref-architecture-tour
   =====================================
   What lives where
-    data.js    ALL structured content: facts, diagram components and wires,
-               flows (steps), data models, on-disk layout, API routes, headers,
-               CLI commands, env vars, exit codes, errors, limits, glossary.
-    app.js     Renders everything from window.TOUR. You rarely need to touch it.
-    style.css  Styles specific to this page (diagram, flow player, tables).
-    index.html Page skeleton and the hand-written prose (overview, callouts).
+    data.js    ALL structured content: facts, component directory, flow specs
+               (rendered by [data-flow]), data models, on-disk layout, API
+               routes, headers, CLI commands, env vars, exit codes, errors,
+               limits, glossary.
+    app.js     Renders component cards, flow cards, tables and filters from
+               window.TOUR. You rarely need to touch it.
+    style.css  Styles specific to this page (component cards, history, tables).
+    index.html Page skeleton, Mermaid [data-diagram] blocks and hand-written prose.
     kit/       Shared design system, copied in by ../publish.sh. Never edit here.
 
+  Mix and match
+    This page can be combined with any block from reference-collection/kit.html
+    (e.g. [data-questions], [data-steps], [data-risks], [data-diff], [data-chart])
+    or other reference artifacts.
+
   Common changes
-    • Change a component's text   → edit its entry in TOUR.components (summary,
-      does[], files[], fns[], config[]).
-    • Add a component             → add an entry with a unique id and
-      at.wide [x,y,w,h] (1000-wide viewBox) + at.narrow (360-wide viewBox),
-      then connect it with TOUR.wires { from:"id:side[:fraction]", to: … }.
-      Sides: t r b l. Same-side ports (l→l) draw an outward bulge. Use
-      narrowFrom/narrowTo for the phone layout, or narrow:false to hide.
-    • Add a flow step             → push { t, b, on:[component ids],
-      wires:[wire ids], files:[paths] } into a flow's steps[]. The static
-      list in “Flows” and the player on the map both pick it up.
-    • Add a whole flow            → add an object to TOUR.flows; a tab
-      appears on the map and a section card under “Flows”.
-    • Add an API route / command  → TOUR.routes / TOUR.commands.
+    • Edit the architecture diagrams → update the Mermaid <script type="text/plain">
+      blocks inside [data-diagram] in #map.
+    • Change a component's text      → edit its entry in TOUR.components.
+    • Add a flow or flow step        → edit TOUR.flows in data.js; each flow renders
+      through the kit's [data-flow] block with per-step file tags.
+    • Add an API route / command     → TOUR.routes / TOUR.commands in data.js.
   Keep it true
     Every fact here is taken from the repository at the version in TOUR.meta.
     When the code changes, update data.js and the version together.
   Don't
     • Hard-code colours: use kit tokens (var(--accent), var(--thread)…).
-    • Rename the section ids without updating the side nav links.
+    • Remove data-toc from <nav class="side">; it builds the menu from every
+      top-level section[id] automatically.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>How the artifact service works</title>
-<meta name="description" content="Architecture tour of Artifact Library: an interactive system map, step-through publish and update flows, data model, HTTP API, CLI, deployment and failure modes.">
+<meta name="description" content="Architecture tour of Artifact Library: Mermaid system and sequence diagrams, publish and feedback flows, data model, HTTP API, CLI, deployment and failure modes.">
 <link rel="stylesheet" href="kit/kit.css">
 <link rel="stylesheet" href="style.css">
 <script src="kit/kit.js" defer></script>
@@ -55,25 +56,11 @@
 </header>
 
 <div class="shell">
-  <nav class="side" aria-label="Sections">
-    <h5>Start</h5>
-    <a href="#overview"><b>01</b>Overview</a>
-    <a href="#map"><b>02</b>System map</a>
-    <a href="#flows"><b>03</b>Flows</a>
-    <h5>Reference</h5>
-    <a href="#model"><b>04</b>Data model</a>
-    <a href="#disk"><b>05</b>On disk</a>
-    <a href="#api"><b>06</b>HTTP API</a>
-    <a href="#cli"><b>07</b>CLI</a>
-    <h5>Operate</h5>
-    <a href="#deploy"><b>08</b>Deployment</a>
-    <a href="#failures"><b>09</b>Limits &amp; failures</a>
-    <a href="#glossary"><b>10</b>Glossary</a>
-  </nav>
+  <nav class="side" aria-label="Sections" data-toc data-toc-title="Tour"></nav>
 
   <main class="main" id="top">
     <!-- 01 Overview -->
-    <section class="intro" id="overview">
+    <section class="intro" id="overview" data-toc-label="Overview">
       <div class="eyebrow rise">Technical explainer · Artifact Library <span data-meta="version"></span> · API v<span data-meta="api"></span></div>
       <h1 class="display rise" style="--i:1">How the <em>artifact service</em> works</h1>
       <p class="lead rise" style="--i:2">A CLI packs a folder of HTML into a tarball. One Node.js process stores it as an immutable, numbered snapshot on a plain-file volume and serves it back at a stable link. A toolbar is added on the way out, a headless Chromium takes the preview picture, and readers' answers and comments are saved beside the artifact for the agent to read.</p>
@@ -97,21 +84,95 @@
       <div class="section-head">
         <div>
           <h2 class="h2 stitch">System map</h2>
-          <p>Click a box to see what it does and which files implement it. Pick a flow to watch a request travel through the system.</p>
+          <p>How the CLI, Fastify server, plain-file volume and browser viewer fit together, followed by the full publish-to-feedback sequence.</p>
         </div>
-        <div class="seg map-modes" role="tablist" aria-label="Map mode" id="modes"></div>
       </div>
-      <div class="map" id="mapwrap">
-        <figure class="diagram" id="diagram" aria-label="System diagram"></figure>
-        <aside class="map-panel" id="panel" aria-live="polite"></aside>
+
+      <h3 class="h3 sub-h" id="map-arch">System architecture</h3>
+      <div data-diagram data-theme="arch" data-width="wide" data-title="Artifact Library architecture" data-caption="Every request enters through one Fastify app (src/app.ts). Storage is the only writer to /data; previews and saved reader data sit beside immutable version snapshots.">
+        <script type="text/plain">
+          flowchart TB
+            subgraph Client["Your machine"]
+              Agent["Coding agent\nSKILL.md · artifact mcp"]:::external
+              Local[("Local CLI state\nconfig · tracking · uploads")]:::database
+              CLI["artifact CLI\nsrc/cli.ts · archive.ts"]:::frontend
+              Agent --> CLI
+              Local -.-> CLI
+            end
+
+            subgraph Browser["Browser"]
+              Library["Library UI\nsrc/library.ts"]:::frontend
+              Viewer["Artifact viewer\nnotice.js · kit-data.js"]:::frontend
+            end
+
+            subgraph Server["Server container · Node.js 22"]
+              API["HTTP API · Fastify\nsrc/app.ts · token auth"]:::security
+              Seed["Startup seeder\nsrc/seed.ts"]:::external
+              Catalog["Catalog query\nsrc/catalog.ts"]:::backend
+              Storage["Storage & tar.gz\nsrc/storage.ts · archive.ts"]:::backend
+              Serving["Serving + toolbar\nsrc/serving.ts · notice.ts"]:::backend
+              ArtData["Saved data API\nsrc/data.ts"]:::backend
+              Previews["Preview worker\nsrc/previews.ts · Chromium"]:::backend
+              API --> Catalog
+              API --> Storage
+              API --> Serving
+              API --> ArtData
+              API --> Previews
+              Seed -.-> Storage
+            end
+
+            CLI -- "POST tar.gz\nBearer token" --> API
+            Library -- "GET /api/v1/artifacts" --> API
+            Viewer -- "GET files\nPOST saved data" --> API
+
+            Volume[("/data volume\nartifacts/ · data/ · previews/ · operations/")]:::database
+
+            Catalog -.-> Volume
+            Storage --> Volume
+            Serving --> Volume
+            ArtData --> Volume
+            Previews --> Volume
+        </script>
       </div>
-      <p class="map-legend" id="legend"></p>
+
+      <h3 class="h3 sub-h" id="map-lifecycle">Request &amp; feedback lifecycle</h3>
+      <div data-diagram data-title="Publish and feedback lifecycle" data-caption="Snapshots never change once committed. Reader comments and agent replies live in data/*.json beside the artifact and sync live through Kit.data.watch.">
+        <script type="text/plain">
+          sequenceDiagram
+            participant A as Agent / CLI
+            participant S as Fastify API
+            participant D as Storage & /data
+            participant B as Browser + kit-data
+
+            Note over A,D: 1. Publish an immutable snapshot
+            A->>S: POST /api/v1/artifacts (tar.gz + Idempotency-Key)
+            S->>D: Extract to staging, sha256 + fsync, rename versions/1
+            S-->>A: 201 { slug, version: 1, revision: 1, url }
+            S->>D: Queue headless Chromium preview (960 x 600)
+
+            Note over B,D: 2. Reader views and saves feedback
+            B->>S: GET /artifacts/:slug/
+            S-->>B: 302 to /_versions/1/ (HTML + injected notice.js)
+            B->>S: POST /api/v1/artifacts/:slug/data/comments.f1/items
+            S->>D: Atomic JSON append beside artifact (versions untouched)
+
+            Note over A,B: 3. Agent reads digest and replies in thread
+            A->>S: GET /api/v1/artifacts/:slug/data?since=...
+            S-->>A: Threads, answers, annotations and verdicts
+            A->>S: POST /data/comments.f1/items (role: agent)
+            S-->>B: Kit.data.watch polls and renders reply with Agent tag
+        </script>
+      </div>
+
+      <h3 class="h3 sub-h" id="map-components">Component directory</h3>
+      <div class="chips comp-chips" id="comp-kind" role="group" aria-label="Filter components by area"></div>
+      <div class="grid cols-2 comp-grid" id="components"></div>
     </section>
 
     <!-- 03 Flows -->
     <section class="block" id="flows">
       <h2 class="h2 stitch">Flows</h2>
-      <p class="sub">The same flows as the map player, as a readable list. Each step names the files involved.</p>
+      <p class="sub">Five end-to-end flows rendered with the kit's <code>[data-flow]</code> block. Each step names the files that implement it.</p>
       <div id="flowlist"></div>
     </section>
 
@@ -174,15 +235,15 @@
           <li><div><h4>Upgrade</h4><p>Set <code>ARTIFACT_IMAGE</code> in <code>.env</code>, then <code>docker compose pull &amp;&amp; docker compose up -d</code>. The volume is kept.</p></div></li>
         </ol>
         <div class="stack">
-          <pre data-copy><span class="c"># compose.yaml (excerpt)</span>
+          <pre data-lang="yaml" data-numbers data-lines="5,8-9" data-copy># compose.yaml (excerpt)
 services:
   artifacts:
-    image: <span class="s">${ARTIFACT_IMAGE:-ghcr.io/milansimek/artifact-library:0.4.0}</span>
-    ports: [<span class="s">"${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000"</span>]
+    image: ${ARTIFACT_IMAGE:-ghcr.io/milansimek/artifact-library:0.4.0}
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000"]
     environment:
       DATA_DIR: /data
-      PUBLIC_BASE_URL: <span class="s">${PUBLIC_BASE_URL:-http://localhost:3000}</span>
-    env_file: [{ path: .env, required: false }]  <span class="c"># ARTIFACT_TOKEN, MAX_*, PREVIEWS</span>
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
+    env_file: [{ path: .env, required: false }]  # ARTIFACT_TOKEN, MAX_*, PREVIEWS
     shm_size: 256mb
     volumes: [artifact-data:/data]</pre>
           <div class="callout note"><b>Two images</b>Multi-stage builds on <code>node:22-bookworm-slim</code>. The <code>full</code> target installs Playwright Chromium into <code>/opt/playwright</code> for previews; <code>slim</code> has no browser and previews off. Both build the seed and run as the <code>node</code> user. See <code>Dockerfile</code>.</div>

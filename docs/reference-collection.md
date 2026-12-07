@@ -1,11 +1,12 @@
 # The reference collection
 
-Every server starts with a collection of finished, polished artifacts, one per common job. Agents download the closest one, swap the content and publish, instead of starting from a blank page. The sources live in [`examples/reference/`](../examples/reference/); the hub is `/artifacts/reference-collection/` on any server and its style guide is `kit.html` there.
+Every server starts with a collection of finished, polished artifacts covering common jobs. References are composable starting shells and examples, not rigid 1:1 templates: agents download the closest one (or `_template`) for fresh `kit/` and navigation chrome, drop any custom scaffolding they don't need, and combine blocks from multiple references and `kit.html`. The sources live in [`examples/reference/`](../examples/reference/); the hub is `/artifacts/reference-collection/` on any server and its style guide is `kit.html` there.
 
 | Phase | Slug | Use it to | Saves feedback |
 |---|---|---|---|
+| Plan | `ref-technical-plan` | Write a scrollable architecture & implementation plan (Mermaid diagrams, `[data-flow]`, `table.compare`, `[data-risks]`, `.ba`/`.delta`, Shiki code, embedded structured `[data-questions]`, and `[data-steps]` to-dos) | ✓ |
 | Plan | `ref-plan-deck` | Pitch a plan or roadmap (keyboard slide deck, speaker notes, print to PDF) | |
-| Plan | `ref-decision-questionnaire` | Get several decisions at once (options with trade-offs and a recommended default), built on the kit's questions block | ✓ |
+| Plan | `ref-decision-questionnaire` | Get several self-contained decisions at once (structured `details`, `evidence`, trade-offs, sketches, `why` verdicts), built on `[data-questions]` | ✓ |
 | Plan | `ref-prototype-variants` | Choose between clickable UI variants before building | ✓ |
 | Plan | `ref-scope-slicer` | Cut scope to fit capacity (live timeline, dependency warnings, saved proposals) | ✓ |
 | Plan | `ref-decision-record` | Compare options and record a decision (adjustable weighted scoring) | ✓ |
@@ -13,18 +14,19 @@ Every server starts with a collection of finished, polished artifacts, one per c
 | Build | `ref-debug-notebook` | Write up a bug investigation (hypotheses, evidence, root cause, fix) | ✓ |
 | Build | `ref-runbook` | Run an operational procedure together (shared ticks, notes, runs, rollback), built on the kit's steps block | ✓ |
 | Review | `ref-code-review` | Explain a change for review: why, screenshots with notes, each change with its reasoning and a short diff, decisions to confirm, a verdict | ✓ |
-| Review | `ref-implementation-review` | Review finished work finding by finding (annotated screenshots, criteria, a verdict) | ✓ |
+| Review | `ref-implementation-review` | Review finished work finding by finding (annotated screenshots, `[data-gallery]` walkthrough/compare/grid, `img[data-annotate]`, `[data-steps]` follow-ups, a verdict) | ✓ |
 | Review | `ref-results-evidence` | Hand finished work back with proof: criteria and their checks, before/after, evidence, sign-off | ✓ |
 | Review | `ref-code-walkthrough` | Walk a reviewer through a whole diff by purpose, with a verdict per chapter | ✓ |
 | Review | `ref-visual-regression` | Approve before/after screenshots with pixel diffs, screen by screen | ✓ |
 | Review | `ref-test-report` | Show tests and performance against budgets | ✓ |
+| Report | `ref-analytics-dashboard` | Present operational metrics and telemetry with interactive Apache ECharts (combo bar+line + `dataZoom`, heatmap, radar), sparklines, `.as-table` toggles, and sortable tables | ✓ |
 | Report | `ref-ops-report` | Report numbers across several pages (charts with table views, CSV) | |
 | Report | `ref-weekly-digest` | Summarise a week for stakeholders | ✓ |
 | Explain | `ref-feature-tour` | Show people around a product: real screenshots with callouts, paths per role, a guided player | ✓ |
-| Explain | `ref-architecture-tour` | Explain how a system works (clickable diagram, step-through flows) | |
-| Explain | `ref-codebase-map` | Find your way around a codebase (treemap, module graph) | |
+| Explain | `ref-architecture-tour` | Explain how a system works (Mermaid architecture & sequence diagrams, `[data-flow]` pipelines, Shiki YAML, component directory) | |
+| Explain | `ref-codebase-map` | Find your way around a codebase (`d3` treemap, module graph) | |
 | Explain | `ref-user-guide` | Give people a step-by-step guide with real screenshots, processes, roles and two languages | ✓ |
-| Explain | `agent-guide` | How agents should make artifacts on this server | |
+| Explain | `agent-guide` | How agents should compose and publish artifacts on this server | |
 | Explain | `artifact-cli` | Install the CLI and the agent skill | |
 
 ## Anatomy of a reference
@@ -77,25 +79,25 @@ Higher-level blocks so a page shows its structure instead of describing it. Each
 
 The style guide (`kit.html` on the reference collection) shows every component with copyable HTML.
 
-## Themes: Clean, Porcelain and Bold
+## Themes: Porcelain, Clean and Bold
 
 Every kit page comes in three styles that share the same markup, scripts and saved data; light and dark mode work in all of them.
 
-- **Clean** (`kit/themes/clean/clean.css`, the default): a calm, professional documentation look: a flat white page, hairline borders, small radii, no gradients and no decorative shadows, Inter for text and semibold headings, Geist Mono for code, one blue accent for links and primary actions. Its fonts (SIL OFL) are bundled.
-- **Porcelain** (`kit/themes/porcelain/porcelain.css`): an operations-dashboard look, built on Clean: a cool grey page with white cards (18 px corners, a hairline ring, a soft shadow), Geist for text, headings and code, one cobalt accent, ink-black primary buttons, and the top-bar chapter menu as one segmented pill whose current chapter sits on a raised thumb. It reuses Clean's bundled Geist fonts.
+- **Porcelain** (`kit/themes/porcelain/porcelain.css`, the default): an operations-dashboard look, built on Clean: a cool grey page with white cards (18 px corners, a hairline ring, a soft shadow), Geist for text, headings and code, one cobalt accent, ink-black primary buttons, and the top-bar chapter menu as one segmented pill whose current chapter sits on a raised thumb. It reuses Clean's bundled Geist fonts.
+- **Clean** (`kit/themes/clean/clean.css`): a calm, professional documentation look: a flat white page, hairline borders, small radii, no gradients and no decorative shadows, Inter for text and semibold headings, Geist Mono for code, one blue accent for links and primary actions. Its fonts (SIL OFL) are bundled.
 - **Bold** (`kit/kit.css` alone): heavy display type, dashed "stitch" rules, small mono uppercase labels, an indigo accent with a burnt-orange thread and coloured status strips.
 
-**Readers choose.** `kit.js` puts an *Aa* button next to the light/dark toggle of every kit page; it opens a menu of the three styles (each name in its own type, arrow keys and Escape work) and remembers the choice for every kit page on the server; a reader's choice wins over the page's default. The choice is saved in `kit-style-v2`; `kit-style` keeps the nearest style an older kit copy knows (Clean for Porcelain), so artifacts published before 0.14 show Clean, not Bold, to a reader who picked Porcelain. Fully custom pages that don't load the kit get no button. Put `data-style-toggle` on a button of your own to place it yourself; `Kit.style.get()`, `Kit.style.set("porcelain")`, `Kit.style.list`, `Kit.style.toggle()` (next style) and the `kit:style` event are there for scripts. After a switch the page also gets `kit:theme` and a `resize`, so charts and measured layouts redraw.
+**Readers choose.** `kit.js` puts an *Aa* button next to the light/dark toggle of every kit page; it opens a menu of the three styles (each name in its own type, arrow keys and Escape work) and remembers the choice for every kit page on the server; a reader's choice wins over the page's default. The choice is saved in `kit-style-v2`; `kit-style` keeps the nearest style an older kit copy knows (Clean for Porcelain), so artifacts published before 0.14 show Clean, not Bold, to a reader who picked Porcelain. Fully custom pages that don't load the kit get no button. Put `data-style-toggle` on a button of your own to place it yourself; `Kit.style.get()`, `Kit.style.set("clean")`, `Kit.style.list`, `Kit.style.toggle()` (next style) and the `kit:style` event are there for scripts. After a switch the page also gets `kit:theme` and a `resize`, so charts and measured layouts redraw.
 
-**Pages open in Clean.** Link Clean after every other stylesheet so it is there on the first paint (without the link, `kit.js` adds it, and the page may show Bold for a moment):
+**Pages open in Porcelain.** Link Porcelain after every other stylesheet so it is there on the first paint (without the link, `kit.js` adds it, and the page may show Bold for a moment):
 
 ```html
 <link rel="stylesheet" href="kit/kit.css">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="kit/themes/clean/clean.css">
+<link rel="stylesheet" href="kit/themes/porcelain/porcelain.css">
 ```
 
-Every reference does this. To open a page in Bold, leave the Clean link out and mark the page: `<html data-kit-style="bold">`. To open it in Porcelain, link `kit/themes/porcelain/porcelain.css` in place of Clean and write `<html data-kit-style="porcelain">`. `KIT_THEME=bold` or `KIT_THEME=porcelain ./publish.sh <dir>` (from `examples/reference/`) does this in every HTML page of the staged copy; `KIT_THEME=<name>` links another theme from `kit/themes/` last. Artifacts already published keep the kit they were published with, so the new default does not change them. `kit/themes/quiet/quiet.css` is an alias of Clean (its earlier name), so older pages keep working.
+Every reference does this. To open a page in Clean, link `kit/themes/clean/clean.css` in place of Porcelain and write `<html data-kit-style="clean">`. To open it in Bold, leave the theme link out and mark the page: `<html data-kit-style="bold">`. `KIT_THEME=clean` or `KIT_THEME=bold ./publish.sh <dir>` (from `examples/reference/`) does this in every HTML page of the staged copy; `KIT_THEME=<name>` links another theme from `kit/themes/` last. Artifacts already published keep the kit they were published with, so the new default does not change them. `kit/themes/quiet/quiet.css` is an alias of Clean (its earlier name), so older pages keep working.
 
 Besides the colour, font and radius tokens, a theme sets these, which pages use for the kit's signature details:
 

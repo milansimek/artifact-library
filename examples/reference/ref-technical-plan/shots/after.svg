@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340" width="640" height="340" role="img" aria-label="After: publish returns in 140 milliseconds and full-text search shows highlighted body snippets">
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .card { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; }
+      .bar { fill: #f1f5f9; }
+      .title { font: 700 14px system-ui, -apple-system, sans-serif; fill: #0f172a; }
+      .label { font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #64748b; }
+      .body { font: 500 12.5px system-ui, -apple-system, sans-serif; fill: #334155; }
+      .muted { font: 400 12px system-ui, -apple-system, sans-serif; fill: #64748b; }
+      .good-bg { fill: #ecfdf5; stroke: #a7f3d0; stroke-width: 1; }
+      .good-ink { font: 700 11.5px system-ui, -apple-system, sans-serif; fill: #047857; }
+      .accent-bg { fill: #eff6ff; stroke: #bfdbfe; stroke-width: 1; }
+      .accent-ink { font: 700 11.5px system-ui, -apple-system, sans-serif; fill: #1d4ed8; }
+      .track { fill: #e2e8f0; }
+      .input { fill: #ffffff; stroke: #2563eb; stroke-width: 1.5; }
+      .mark { fill: #dbeafe; }
+    </style>
+  </defs>
+  <rect class="bg" width="640" height="340" rx="10"/>
+
+  <!-- Top panel: fast publish + async index -->
+  <rect class="card" x="20" y="18" width="600" height="122" rx="10"/>
+  <rect class="bar" x="21" y="19" width="598" height="32" rx="9"/>
+  <rect class="bar" x="21" y="38" width="598" height="13"/>
+  <text class="label" x="36" y="39">POST /v1/docs · OUTBOX COMMIT + ASYNC WORKER</text>
+  <rect class="good-bg" x="506" y="25" width="100" height="20" rx="10"/>
+  <text class="good-ink" x="556" y="39" text-anchor="middle">140 ms p95</text>
+
+  <text class="body" x="36" y="75">Publish commits document + outbox row and returns; worker indexes in background.</text>
+  <rect class="track" x="36" y="88" width="568" height="16" rx="8"/>
+  <rect fill="#10b981" x="36" y="88" width="52" height="16" rx="8"/>
+  <rect fill="#93c5fd" x="98" y="88" width="150" height="16" rx="8" stroke="#3b82f6" stroke-dasharray="4 3"/>
+  <text class="good-ink" x="36" y="124">201 Created (140 ms)</text>
+  <text class="accent-ink" x="173" y="124" text-anchor="middle">Async worker (~2.1 s)</text>
+
+  <!-- Bottom panel: full-text search with snippet -->
+  <rect class="card" x="20" y="156" width="600" height="166" rx="10"/>
+  <rect class="bar" x="21" y="157" width="598" height="32" rx="9"/>
+  <rect class="bar" x="21" y="176" width="598" height="13"/>
+  <text class="label" x="36" y="177">GET /v1/search · EMBEDDED FTS5 + SNIPPETS</text>
+  <rect class="accent-bg" x="518" y="163" width="88" height="20" rx="10"/>
+  <text class="accent-ink" x="562" y="177" text-anchor="middle">28 ms p95</text>
+
+  <rect class="input" x="36" y="204" width="568" height="34" rx="8"/>
+  <text class="body" x="50" y="226">rollback procedure</text>
+  <text class="good-ink" x="590" y="226" text-anchor="end">4 results</text>
+
+  <rect fill="#f8fafc" stroke="#e2e8f0" x="36" y="250" width="568" height="58" rx="8"/>
+  <text class="title" x="52" y="272">Release Runbook · v4.8 Deployment</text>
+  <rect class="mark" x="177" y="281" width="118" height="17" rx="3"/>
+  <text class="muted" x="52" y="294">…follow the five-step <tspan fill="#1e3a8a" font-weight="700">rollback procedure</tspan> before draining primary traffic…</text>
+</svg>

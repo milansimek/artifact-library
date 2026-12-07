@@ -1,0 +1,47 @@
+/* Analytics dashboard — minimal page-only tweaks using kit tokens only. */
+.dash-hero .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.dash-sec-intro {
+  margin: 8px 0 18px;
+  max-width: 68ch;
+  color: var(--muted);
+}
+
+.dash-sub {
+  margin: 22px 0 10px;
+}
+
+.dash-stat .spark {
+  margin-top: 8px;
+}
+
+.dash-fold {
+  margin-top: 22px;
+}
+.dash-fold .in p + p,
+.dash-fold .in pre {
+  margin-top: 12px;
+}
+
+.dash-notes {
+  margin-top: 22px;
+}
+
+.dash-endpoint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.dash-method {
+  font: 600 11px/1.2 var(--mono);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--muted);
+}

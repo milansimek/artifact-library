@@ -1,11 +1,10 @@
 /* Codebase map — renders window.MAP (data.js, generated) with window.NOTES (notes.js).
-   Sections: hero stats, treemap + detail panel, charts, module graph, reading path, hotspots. */
-(function () {
+   Uses Kit.libs.load("d3") for the squarified treemap with kit colour tokens and an
+   offline table fallback when shared libraries are unavailable. */
+document.addEventListener("kit:ready", () => {
   "use strict";
   const D = window.MAP, N = window.NOTES || { purposes: {}, areas: {}, reading: [] };
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const { $, $$, esc } = Kit;
   const fmt = (n) => Math.round(n).toLocaleString("en-US");
   const base = (p) => p.split("/").pop();
   const HOTSPOTS = 12;
@@ -26,108 +25,158 @@
     [D.commits.length, D.commits.length === 1 ? "commit" : "commits"], [wip, "files with uncommitted work"],
   ].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
 
-  /* ---------- Colour scales ---------- */
-  // Edits = lines added or removed after a file was first written. Fixed bins keep colours stable between runs.
+  /* ---------- Colour scales (resolved from live kit tokens via Kit.libs.color) ---------- */
   const cuts = [0, 10, 30, 60, 120];
   const editStep = (c) => { let i = 0; while (i < cuts.length && c > cuts[i]) i++; return i; };
   const BIN_LABELS = ["0", "1–10", "11–30", "31–60", "61–120", "> 120"];
   const typeIndex = (t) => { const i = D.types.indexOf(t); return i < 0 || t === "Other" ? -1 : i; };
   let colorBy = "edits";
-  function fill(f) {
-    if (colorBy === "type") { const i = typeIndex(f.type); return i < 0 || i > 4 ? "var(--line-strong)" : `var(--s${i + 1})`; }
-    if (colorBy === "status") return f.status === "new" ? "var(--good)" : f.status === "modified" ? "var(--warn)" : "var(--line)";
-    return `var(--ramp-${editStep(f.edits)})`;
-  }
-  // Label ink is picked from the fill's luminance so text always clears contrast.
-  const probe = document.createElement("i"); probe.style.display = "none"; document.body.appendChild(probe);
-  const inkCache = new Map();
-  function ink(fillValue) {
-    if (inkCache.has(fillValue)) return inkCache.get(fillValue);
-    probe.style.color = fillValue;
-    const m = getComputedStyle(probe).color.match(/\d+(\.\d+)?/g) || [0, 0, 0];
-    const [r, g, b] = m.slice(0, 3).map((x) => { x = +x / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
-    const out = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32 ? "#11161d" : "#ffffff";
-    inkCache.set(fillValue, out);
-    return out;
-  }
+  let d3Lib = null;
+  let palette = null;
 
+  function hexLuma(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  const inkFor = (hex) => (hexLuma(hex) > 0.32 ? "#11161d" : "#ffffff");
+  const mixHex = (a, b, t) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+
+  function resolvePalette() {
+    const c = Kit.libs.color;
+    const accent = c("--accent");
+    const panel = c("--panel");
+    const dark = hexLuma(panel) < 0.35;
+    const low = mixHex(panel, accent, dark ? 0.18 : 0.14);
+    const high = dark ? mixHex(accent, "#ffffff", 0.32) : mixHex(accent, "#0b1930", 0.36);
+    const interp = d3Lib ? (t) => d3Lib.color(d3Lib.interpolateRgb(low, high)(t)).formatHex() : (t) => mixHex(low, high, t);
+    palette = {
+      ramp: [0, 0.2, 0.4, 0.62, 0.82, 1].map(interp),
+      series: [1, 2, 3, 4, 5].map((i) => c("--s" + i)),
+      other: c("--line-strong"),
+      committed: c("--line"),
+      modified: c("--warn"),
+      added: c("--good"),
+    };
+  }
+  function fill(f) {
+    if (!palette) resolvePalette();
+    if (colorBy === "type") { const i = typeIndex(f.type); return i < 0 || i > 4 ? palette.other : palette.series[i]; }
+    if (colorBy === "status") return f.status === "new" ? palette.added : f.status === "modified" ? palette.modified : palette.committed;
+    return palette.ramp[editStep(f.edits)];
+  }
   function legend() {
+    if (!palette) resolvePalette();
     const el = $("#tm-legend");
     if (colorBy === "edits") {
-      el.innerHTML = `<li class="ramp"><span class="lbl">Lines edited after creation</span>${BIN_LABELS.map((l, i) => `<span class="bin"><i style="--c:var(--ramp-${i})"></i><em>${l}</em></span>`).join("")}</li><li class="dotkey"><span class="dot-swatch"></span>has uncommitted changes</li>`;
+      el.innerHTML = `<li class="ramp"><span class="lbl">Lines edited after creation</span>${BIN_LABELS.map((l, i) => `<span class="bin"><i style="--c:${palette.ramp[i]}"></i><em>${l}</em></span>`).join("")}</li><li class="dotkey"><span class="dot-swatch"></span>has uncommitted changes</li>`;
     } else if (colorBy === "type") {
       const used = new Set(D.files.map((f) => f.type));
-      el.innerHTML = D.types.filter((t) => used.has(t)).map((t) => { const i = typeIndex(t); return `<li><i style="--c:${i < 0 || i > 4 ? "var(--line-strong)" : `var(--s${i + 1})`}"></i>${esc(t)}</li>`; }).join("");
+      el.innerHTML = D.types.filter((t) => used.has(t)).map((t) => { const i = typeIndex(t); return `<li><i style="--c:${i < 0 || i > 4 ? palette.other : palette.series[i]}"></i>${esc(t)}</li>`; }).join("");
     } else {
       const n = (s) => D.files.filter((f) => f.status === s).length;
-      el.innerHTML = `<li><i style="--c:var(--line)"></i>Committed · ${n("committed")}</li><li><i style="--c:var(--warn)"></i>Modified · ${n("modified")}</li><li><i style="--c:var(--good)"></i>New · ${n("new")}</li>`;
+      el.innerHTML = `<li><i style="--c:${palette.committed}"></i>Committed · ${n("committed")}</li><li><i style="--c:${palette.modified}"></i>Modified · ${n("modified")}</li><li><i style="--c:${palette.added}"></i>New · ${n("new")}</li>`;
     }
   }
 
-  /* ---------- Squarified treemap ---------- */
-  function squarify(items, rect) {
-    const out = [], total = items.reduce((a, i) => a + i.v, 0);
-    if (!total || rect.w <= 0 || rect.h <= 0) return out;
-    const scale = (rect.w * rect.h) / total;
-    const list = items.map((i) => ({ ...i, a: i.v * scale })).sort((a, b) => b.a - a.a);
-    let r = { ...rect }, row = [];
-    const worst = (row, side) => { const s = row.reduce((a, i) => a + i.a, 0); const mx = Math.max(...row.map((i) => i.a)), mn = Math.min(...row.map((i) => i.a)); return Math.max((side * side * mx) / (s * s), (s * s) / (side * side * mn)); };
-    const lay = (row) => {
-      const s = row.reduce((a, i) => a + i.a, 0);
-      if (r.w >= r.h) { const w = s / r.h; let y = r.y; row.forEach((i) => { const h = i.a / w; out.push({ ...i, x: r.x, y, w, h }); y += h; }); r.x += w; r.w -= w; }
-      else { const h = s / r.w; let x = r.x; row.forEach((i) => { const w = i.a / h; out.push({ ...i, x, y: r.y, w, h }); x += w; }); r.y += h; r.h -= h; }
-    };
-    for (const item of list) {
-      const side = Math.min(r.w, r.h);
-      if (!row.length || worst([...row, item], side) <= worst(row, side)) row.push(item);
-      else { lay(row); row = [item]; }
-    }
-    if (row.length) lay(row);
-    return out;
+  /* ---------- D3 treemap (with offline table fallback) ---------- */
+  let selected = null, query = "", fallbackMode = false;
+  const tm = $("#tm"), tmFrame = $("#tm-frame");
+  const hierarchyData = {
+    name: "root",
+    children: areas.map((a) => ({
+      name: a,
+      children: D.files.filter((f) => f.area === a).map((f) => ({ ...f })),
+    })),
+  };
+
+  function drawFallback() {
+    fallbackMode = true;
+    tmFrame.classList.add("is-fallback");
+    const rows = D.files
+      .filter((f) => !query || f.path.toLowerCase().includes(query))
+      .slice()
+      .sort((a, b) => b.lines - a.lines);
+    tm.innerHTML = `<p class="kit-dg-note">The interactive D3 treemap loads from the artifact server (<code>/_artifact/libs/d3.js</code>). Showing a clickable file table instead.</p>
+      <div class="table-wrap tm-fallback-wrap"><table class="table compact tm-fallback">
+        <thead><tr><th>File</th><th>Area</th><th class="num">Lines</th><th class="num">Edits</th><th>Status</th></tr></thead>
+        <tbody>${rows.map((f) => `<tr data-path="${esc(f.path)}" class="${f.path === selected ? "sel" : ""}" tabindex="0">
+          <td><span class="tm-sw" style="--c:${fill(f)}"></span><code>${esc(f.path)}</code></td>
+          <td>${esc(areaName(f.area))}</td>
+          <td class="num">${fmt(f.lines)}</td>
+          <td class="num">${fmt(f.edits)}</td>
+          <td>${f.status === "committed" ? "Committed" : `<span class="tag ${STATUS_TAG[f.status]} dot st-tag">${f.status === "new" ? "New" : "Modified"}</span>`}</td>
+        </tr>`).join("") || `<tr><td colspan="5" class="muted">No files match “${esc(query)}”.</td></tr>`}</tbody>
+      </table></div>`;
+    legend();
   }
 
-  let selected = null, query = "";
-  const tm = $("#tm");
   function drawTreemap() {
+    if (fallbackMode) return drawFallback();
+    if (!d3Lib) return;
     const W = tm.clientWidth, H = tm.clientHeight;
-    const groups = areas.map((a) => ({ key: a, v: D.files.filter((f) => f.area === a).reduce((s, f) => s + f.lines, 0) }));
+    if (W <= 0 || H <= 0) return;
+    tmFrame.classList.remove("is-fallback");
+    const root = d3Lib.hierarchy(hierarchyData)
+      .sum((d) => d.lines || 0)
+      .sort((a, b) => (b.value || 0) - (a.value || 0));
+    d3Lib.treemap()
+      .tile(d3Lib.treemapSquarify)
+      .size([W, H])
+      .paddingOuter(4)
+      .paddingTop((node) => (node.depth === 1 ? 20 : 0))
+      .paddingInner(2)
+      .round(true)(root);
+
     const frag = document.createDocumentFragment();
-    for (const g of squarify(groups, { x: 0, y: 0, w: W, h: H })) {
-      const gx = g.x + 2, gy = g.y + 2, gw = g.w - 4, gh = g.h - 4;
+    for (const g of root.children || []) {
+      const gw = Math.max(0, g.x1 - g.x0), gh = Math.max(0, g.y1 - g.y0);
       const el = document.createElement("div");
       el.className = "grp";
-      el.style.cssText = `left:${gx}px;top:${gy}px;width:${gw}px;height:${gh}px`;
-      const label = gw > 64 && gh > 46;
-      if (label) el.innerHTML = `<b title="${esc(g.key)}">${esc(areaName(g.key))}</b>`;
+      el.style.cssText = `left:${g.x0}px;top:${g.y0}px;width:${gw}px;height:${gh}px`;
+      if (gw > 64 && gh > 40) el.innerHTML = `<b title="${esc(g.data.name)}">${esc(areaName(g.data.name))}</b>`;
       frag.appendChild(el);
-      const inner = { x: gx + 3, y: gy + (label ? 21 : 3), w: gw - 6, h: gh - (label ? 24 : 6) };
-      const files = D.files.filter((f) => f.area === g.key).map((f) => ({ f, v: f.lines }));
-      for (const t of squarify(files, inner)) {
-        const f = t.f, b = document.createElement("button");
-        const w = Math.max(0, t.w - 2), h = Math.max(0, t.h - 2);
-        b.type = "button"; b.className = `tile status-${f.status}`; b.dataset.path = f.path;
-        b.setAttribute("role", "listitem");
-        b.setAttribute("aria-label", `${f.path}, ${fmt(f.lines)} lines, ${f.edits} lines edited after creation, ${STATUS[f.status]}`);
-        b.title = `${f.path}\n${fmt(f.lines)} lines · ${fmt(f.edits)} edited after creation`;
-        b.style.cssText = `left:${t.x + 1}px;top:${t.y + 1}px;width:${w}px;height:${h}px`;
-        if (w > 46 && h > 20) b.innerHTML = `<span class="nm">${esc(base(f.path))}</span>${h > 36 && w > 46 ? `<span class="ln">${fmt(f.lines)}</span>` : ""}`;
-        b.addEventListener("click", () => select(f.path));
-        frag.appendChild(b);
-      }
+    }
+    for (const leaf of root.leaves()) {
+      const f = leaf.data;
+      const w = Math.max(0, leaf.x1 - leaf.x0), h = Math.max(0, leaf.y1 - leaf.y0);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `tile status-${f.status}`;
+      b.dataset.path = f.path;
+      b.setAttribute("role", "listitem");
+      b.setAttribute("aria-label", `${f.path}, ${fmt(f.lines)} lines, ${f.edits} lines edited after creation, ${STATUS[f.status]}`);
+      b.title = `${f.path}\n${fmt(f.lines)} lines · ${fmt(f.edits)} edited after creation`;
+      b.style.cssText = `left:${leaf.x0}px;top:${leaf.y0}px;width:${w}px;height:${h}px`;
+      if (w > 46 && h > 20) b.innerHTML = `<span class="nm">${esc(base(f.path))}</span>${h > 36 && w > 46 ? `<span class="ln">${fmt(f.lines)}</span>` : ""}`;
+      frag.appendChild(b);
     }
     tm.replaceChildren(frag);
     paint();
   }
+
   function paint() {
+    if (fallbackMode) return drawFallback();
     $$(".tile", tm).forEach((b) => {
       const f = byPath[b.dataset.path], c = fill(f);
       b.style.setProperty("--fill", c);
-      b.style.setProperty("--fg", ink(c));
+      b.style.setProperty("--fg", inkFor(c));
       b.classList.toggle("sel", f.path === selected);
       b.classList.toggle("dim", !!query && !f.path.toLowerCase().includes(query));
     });
     legend();
   }
+
+  tm.addEventListener("click", (e) => {
+    const hit = e.target.closest("[data-path]");
+    if (hit) select(hit.dataset.path);
+  });
+  tm.addEventListener("keydown", (e) => {
+    const tr = e.target.closest("tr[data-path]");
+    if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(tr.dataset.path); }
+  });
 
   /* ---------- Detail panel ---------- */
   const deps = {}, users = {};
@@ -209,7 +258,6 @@
   const layers = Array.from({ length: maxL + 1 }, (_, L) => D.graph.nodes.filter((n) => level[n] === L).sort());
   const VW = 1000, NW = 138, NH = 48, ROW = 92, PAD = 34, PER_ROW = 6;
   const pos = {};
-  // Layers wider than PER_ROW wrap onto extra rows so boxes never overlap.
   const rowsOf = (layer) => Math.ceil(layer.length / PER_ROW);
   const place = () => {
     let row = 0;
@@ -225,7 +273,7 @@
     }
   };
   place();
-  for (let it = 0; it < 6; it++) { // barycentre sweeps reduce crossings
+  for (let it = 0; it < 6; it++) {
     layers.forEach((layer) => {
       const bary = (n) => { const nb = [...deps[n], ...users[n]]; return nb.length ? nb.reduce((s, m) => s + pos[m].x, 0) / nb.length : pos[n].x; };
       layer.sort((a, b) => bary(a) - bary(b));
@@ -299,12 +347,24 @@
 
   $("#foot").innerHTML = `Reference artifact · source <code>examples/reference/ref-codebase-map</code> · data generated ${esc(new Date(D.generatedAt).toLocaleString("en-GB"))} from branch <code>${esc(D.branch)}</code> plus uncommitted work · regenerate with <code>python3 build-data.py</code>.`;
 
-  /* ---------- Layout & theme ---------- */
+  /* ---------- Boot D3 treemap, resize & theme redraws ---------- */
   detailEmpty();
-  drawTreemap();
+  resolvePalette();
+  legend();
+  Kit.libs.load("d3").then((d3) => {
+    d3Lib = d3;
+    resolvePalette();
+    drawTreemap();
+  }).catch(() => {
+    drawFallback();
+  });
+
   let lastW = tm.clientWidth;
-  if ("ResizeObserver" in window) new ResizeObserver(() => { if (Math.abs(tm.clientWidth - lastW) > 4) { lastW = tm.clientWidth; drawTreemap(); } }).observe(tm);
-  const repaint = () => { inkCache.clear(); paint(); };
-  document.addEventListener("kit:theme", repaint);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
-})();
+  if ("ResizeObserver" in window) new ResizeObserver(() => {
+    if (!fallbackMode && Math.abs(tm.clientWidth - lastW) > 4) { lastW = tm.clientWidth; drawTreemap(); }
+  }).observe(tm);
+  const redrawTheme = () => { resolvePalette(); drawTreemap(); };
+  document.addEventListener("kit:theme", redrawTheme);
+  document.addEventListener("kit:style", redrawTheme);
+  if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redrawTheme);
+});

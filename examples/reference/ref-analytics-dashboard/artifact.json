@@ -1,0 +1,9 @@
+{
+  "slug": "ref-analytics-dashboard",
+  "title": "Analytics dashboard: Q4 Service Telemetry",
+  "description": "Interactive Q4 operations and telemetry dashboard with KPI sparklines, Apache ECharts combo, heatmap and radar charts, a sortable endpoint table and SLO risk tracking.",
+  "tags": [
+    "reference",
+    "report"
+  ]
+}

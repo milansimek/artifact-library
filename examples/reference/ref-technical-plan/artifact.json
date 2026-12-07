@@ -1,0 +1,9 @@
+{
+  "slug": "ref-technical-plan",
+  "title": "Technical plan: Async Search Indexer",
+  "description": "Architecture, trade-offs, risks, self-contained decisions and rollout to-dos for an asynchronous search indexer in one scrollable technical plan.",
+  "tags": [
+    "reference",
+    "plan"
+  ]
+}

@@ -371,6 +371,9 @@ test('diagrams in Chromium: Compact Dagre flowchart, roles, zero clipping, pan/z
             }
           }
         }
+        const vpRect = el.querySelector('.vnm-viewport')?.getBoundingClientRect();
+        const svgRect = svg?.getBoundingClientRect();
+        const vb = svg ? (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number) : [];
         return [id, {
           state: el.dataset.state,
           hasSvg: Boolean(svg),
@@ -381,6 +384,9 @@ test('diagrams in Chromium: Compact Dagre flowchart, roles, zero clipping, pan/z
           pillsAfterEdges,
           pillBgs,
           clusterOverlaps,
+          vbH: vb.length === 4 ? vb[3] : 0,
+          lifelineY2: svg ? Array.from(svg.querySelectorAll('line.actor-line')).map(l => parseFloat(l.getAttribute('y2') || 'NaN')) : [],
+          bottomOverflow: vpRect && svgRect ? Math.round(svgRect.bottom - vpRect.bottom) : 0,
           roughPaths: svg ? svg.querySelectorAll('.rough-node path').length : 0,
           errVisible: Boolean(errEl && errRect && errRect.width > 0 && errRect.height > 0),
           errText: errEl?.textContent || '',
@@ -407,14 +413,21 @@ test('diagrams in Chromium: Compact Dagre flowchart, roles, zero clipping, pan/z
     assert.equal(mixed.seq.hasLegend, false, 'Expected no .vnm-role-legend on sequenceDiagram');
     assert.match(mixed.seq.text, /prepares update/);
     assert.match(mixed.seq.text, /publish/);
+    assert.ok(mixed.seq.vbH > 150 && mixed.seq.vbH < 450, `Expected tight viewBox height on alt sequenceDiagram, got ${mixed.seq.vbH}`);
+    assert.ok(mixed.seq.lifelineY2.length === 2 && mixed.seq.lifelineY2.every(y2 => y2 < 450), `Expected trimmed actor lifelines on alt sequenceDiagram, got ${JSON.stringify(mixed.seq.lifelineY2)}`);
+    assert.ok(mixed.seq.bottomOverflow <= 1, `Expected zero bottom clipping on alt sequenceDiagram, got ${mixed.seq.bottomOverflow}`);
 
     assert.equal(mixed.state.state, 'ready');
     assert.equal(mixed.state.hasSvg, true);
     assert.equal(mixed.state.hasLegend, false, 'Expected no .vnm-role-legend on stateDiagram-v2');
+    assert.ok(mixed.state.vbH > 0 && mixed.state.bottomOverflow <= 1, `Expected tight unclipped stateDiagram-v2, got ${JSON.stringify(mixed.state)}`);
 
     assert.equal(mixed.er.state, 'ready');
     assert.equal(mixed.er.hasSvg, true);
     assert.equal(mixed.er.hasLegend, false, 'Expected no .vnm-role-legend on erDiagram');
+    assert.ok(mixed.er.vbH > 0 && mixed.er.bottomOverflow <= 1, `Expected tight unclipped erDiagram, got ${JSON.stringify(mixed.er)}`);
+
+    assert.ok(mixed.elk.vbH > 0 && mixed.elk.bottomOverflow <= 1, `Expected tight unclipped ELK flowchart, got ${JSON.stringify(mixed.elk)}`);
 
     assert.equal(mixed.bad.state, 'error');
     assert.equal(mixed.bad.errVisible, true, `Expected .kit-block-error to be visible on invalid syntax diagram: ${JSON.stringify(mixed.bad)}`);
@@ -522,6 +535,105 @@ test('auto-ELK rescues wide vertical multi-subgraph Dagre staircases without bot
     assert.ok(res.auto.bottomOverflow <= 1, `Expected zero bottom clipping on tall ELK diagram, got overflow=${res.auto.bottomOverflow}px`);
     assert.equal(res.forced.layout, 'dagre', `Expected explicit data-layout="dagre" to stay on Dagre, got ${JSON.stringify(res.forced)}`);
     assert.equal(res.forced.auto, false);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('sequenceDiagram trims placeholder y2=2000 actor lifelines so viewBox stays tight without bottom clipping', {
+  skip: (!browserAvailable || !existsSync(path.join(root, 'libs/dist/diagram.js'))) && 'Chromium or libs/dist not available',
+}, async t => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'artifact-diagrams-seq-'));
+  const app = await buildApp({ dataDir, publicUrl: 'http://127.0.0.1', libsDir: path.join(root, 'libs/dist'), previews: false });
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  const origin = `http://127.0.0.1:${(app.server.address() as { port: number }).port}`;
+  t.after(async () => { await app.close(); await rm(dataDir, { recursive: true, force: true }); });
+
+  const dir = path.join(dataDir, '_page');
+  await mkdir(dir, { recursive: true });
+  await cp(path.join(root, 'examples/reference/kit'), path.join(dir, 'kit'), { recursive: true });
+
+  const seq = `sequenceDiagram
+  autonumber
+  participant C as Client
+  participant G as Gateway
+  participant A as Auth
+  participant W as Worker
+  participant S as Storage
+  C->>G: POST /jobs
+  G->>A: Verify bearer token
+  A-->>G: Token valid
+  G->>G: Validate schema
+  G->>S: Persist queued job
+  S-->>G: job_id
+  G->>W: Dispatch job_id
+  W->>W: Execute transform
+  Note over W,S: Atomic checkpoint before commit
+  W->>S: Write output artifact
+  S-->>C: 201 Created`;
+
+  await writeFile(path.join(dir, 'index.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sequence</title><link rel="stylesheet" href="kit/kit.css"><link rel="stylesheet" href="kit/themes/clean/clean.css"><script src="kit/kit.js" defer></script></head><body><main class="wrap section">
+  <div id="seq5" data-diagram><script type="text/plain">${seq}</script></div>
+</main></body></html>`);
+
+  await new Client(origin).publish(dir, { slug: 'seq-test', title: 'Sequence', description: 'Test', entry: 'index.html', notice: false, excludes: [] });
+
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(`${origin}/artifacts/seq-test/`, { waitUntil: 'load' });
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#seq5');
+      return el?.getAttribute('data-state') === 'ready' && !el.hasAttribute('data-drawing');
+    }, { timeout: 15000 });
+    await page.waitForTimeout(150);
+
+    const res = await page.evaluate(() => {
+      const el = document.querySelector('#seq5')!;
+      const vp = el.querySelector('.vnm-viewport')!.getBoundingClientRect();
+      const svg = el.querySelector('.vnm-world svg') as SVGSVGElement;
+      const sv = svg.getBoundingClientRect();
+      const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+      const lifelineY2 = Array.from(svg.querySelectorAll('line.actor-line')).map(l => parseFloat(l.getAttribute('y2') || 'NaN'));
+
+      const svgCtm = svg.getScreenCTM();
+      const inv = svgCtm ? svgCtm.inverse() : null;
+      let maxContentY = -Infinity;
+      for (const node of Array.from(svg.querySelectorAll('text.messageText, text.sequenceNumber, text.noteText, line.messageLine0, line.messageLine1, path.messageLine0, path.messageLine1, rect.note'))) {
+        const b = (node as SVGGraphicsElement).getBBox();
+        let bottom = b.y + b.height;
+        const ctm = inv ? (node as SVGGraphicsElement).getScreenCTM() : null;
+        if (inv && ctm) {
+          const m = inv.multiply(ctm);
+          bottom = Math.max(
+            m.b * b.x + m.d * b.y + m.f,
+            m.b * (b.x + b.width) + m.d * b.y + m.f,
+            m.b * b.x + m.d * (b.y + b.height) + m.f,
+            m.b * (b.x + b.width) + m.d * (b.y + b.height) + m.f,
+          );
+        }
+        if (bottom > maxContentY) maxContentY = bottom;
+      }
+
+      return {
+        vbY: vb[1],
+        vbH: vb[3],
+        vbBottom: vb[1] + vb[3],
+        lifelineY2,
+        maxContentY,
+        bottomOverflow: Math.round(sv.bottom - vp.bottom),
+      };
+    });
+
+    assert.equal(res.lifelineY2.length, 5, `Expected 5 actor lifelines, got ${JSON.stringify(res.lifelineY2)}`);
+    assert.ok(res.vbH > 400 && res.vbH < 950, `Expected tight sequenceDiagram viewBox height (< 950, not 2000+), got ${JSON.stringify(res)}`);
+    assert.ok(res.lifelineY2.every(y2 => Number.isFinite(y2) && y2 < 950), `Expected every actor-line y2 < 950, got ${JSON.stringify(res.lifelineY2)}`);
+    assert.ok(res.bottomOverflow <= 1, `Expected zero bottom clipping on sequenceDiagram, got overflow=${res.bottomOverflow}px`);
+    assert.ok(
+      res.lifelineY2.every(y2 => res.maxContentY < y2 && y2 < res.vbBottom && y2 - res.maxContentY <= 40),
+      `Expected lowest message/note (${res.maxContentY}) strictly above trimmed lifelines (${JSON.stringify(res.lifelineY2)}) and inside viewBox bottom (${res.vbBottom})`,
+    );
   } finally {
     await browser.close();
   }

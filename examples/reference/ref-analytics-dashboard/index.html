@@ -1,0 +1,291 @@
+<!doctype html>
+<!--
+  EDITING GUIDE — Analytics dashboard (reference artifact)
+  ========================================================
+  This reference is a composable example — take only the chapters and blocks you need,
+  and mix with blocks from reference-collection/kit.html or other ref-* artifacts.
+
+  What lives where
+    data.js       KPI sparkline arrays, ECharts specs (combo bar+line, heatmap, radar),
+                  and active SLO risks (window.DASH). Edit this first.
+    index.html    Page skeleton, sticky topbar chapter menu, KPI tiles, chart cards,
+                  sortable endpoint table, methodology fold, and reader notes anchor.
+    app.js        Mounts Kit.chart.spark tiles, theme-aware ECharts heatmap, and Kit.comments.
+    style.css     Minimal page-only spacing tweaks using kit tokens only.
+    kit/          Shared design system (copied automatically by publish.sh — never edit).
+
+  How to adapt for your own metrics
+    1. Replace the hero numbers, sparklines, and ECharts series in data.js.
+    2. Update the endpoint rows and SQL rollup query in index.html.
+    3. Remove elements marked data-ref-only (Collection link, Example content pill, reference footer).
+    4. Run `artifact publish` then `artifact lint <slug> --screenshots ./shots` before sharing.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Analytics dashboard: Q4 Service Telemetry</title>
+<meta name="description" content="Interactive Q4 operations and telemetry dashboard with KPI sparklines, Apache ECharts combo, heatmap and radar charts, a sortable endpoint table and SLO risk tracking.">
+<link rel="stylesheet" href="kit/kit.css">
+<link rel="stylesheet" href="style.css">
+<script src="kit/kit.js" defer></script>
+<script src="kit/kit-data.js" defer></script>
+<script src="data.js" defer></script>
+<script src="app.js" defer></script>
+<link rel="stylesheet" href="kit/themes/porcelain/porcelain.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#top"><i>B</i><span>Beacon telemetry</span><small data-ref-only>Reference</small></a>
+  <nav class="topnav" data-toc aria-label="Chapters"></nav>
+  <span class="spacer"></span>
+  <span data-save-status class="hide-sm"></span>
+  <a data-ref-only class="icon-btn hide-sm" href="/artifacts/reference-collection/" title="All reference artifacts">Collection</a>
+  <button class="icon-btn" type="button" data-theme-toggle></button>
+</header>
+
+<main id="top">
+  <header class="hero dash-hero">
+    <div class="wrap hero-inner">
+      <div class="eyebrow">Service telemetry · Beacon Gateway · Q4 2026</div>
+      <h1 class="display">Q4 traffic rose 28% while p95 latency stayed inside SLO</h1>
+      <p class="lead">Edge availability finished at 99.96% across 412.4M requests, clearing the 99.95% quarterly target. Two write-heavy endpoints drove 71% of 5xx spikes during weekday batch windows and need rate caps before Q1.</p>
+      <div class="tags">
+        <span class="tag thread dot" data-ref-only>Example content</span>
+        <span class="tag good dot">SLO met · 99.96%</span>
+        <span class="tag outline">Oct 1 – Dec 31, 2026</span>
+        <span class="tag outline">Owner: Platform SRE</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 01 Overview -->
+  <section id="overview" class="wrap section" data-toc-label="Overview">
+    <h2 class="h2 stitch">Quarter at a glance</h2>
+    <p class="dash-sec-intro">All deltas compare Q4 2026 against Q3 2026. Each sparkline tracks the 13 weekly rollups from W40 through W52.</p>
+    <div class="stats">
+      <div class="stat dash-stat">
+        <div class="label">Total requests</div>
+        <div class="value">412.4M</div>
+        <div class="delta up-good">↑ +28.4% <span>vs Q3</span></div>
+        <div class="spark" data-spark="requests"></div>
+      </div>
+      <div class="stat dash-stat">
+        <div class="label">Global p95 latency</div>
+        <div class="value">64 ms</div>
+        <div class="delta down-good">↓ −11 ms <span>vs Q3</span></div>
+        <div class="spark" data-spark="p95"></div>
+      </div>
+      <div class="stat dash-stat">
+        <div class="label">5xx error rate</div>
+        <div class="value">0.042%</div>
+        <div class="delta up-bad">↑ +0.008 pp <span>vs Q3</span></div>
+        <div class="spark" data-spark="errors"></div>
+      </div>
+      <div class="stat dash-stat">
+        <div class="label">Error budget left</div>
+        <div class="value">36%</div>
+        <div class="delta flat"><span>15.5 min remaining</span></div>
+        <div class="spark" data-spark="budget"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 Traffic & Latency -->
+  <section id="throughput" class="wrap section" data-toc-label="Traffic & latency">
+    <h2 class="h2 stitch">Traffic &amp; latency</h2>
+    <p class="dash-sec-intro">Daily volume peaked at 17.4M requests on December 16 with p95 latency staying below 70 ms on 27 of 30 days. The two spikes above 85 ms aligned with unthrottled Tuesday partner billing syncs.</p>
+    <div class="chart-card" data-width="wide">
+      <header>
+        <div>
+          <h3>Daily requests vs p95 latency (December)</h3>
+          <p>Drag the bottom slider to zoom into any week, or toggle the legend to isolate a series.</p>
+        </div>
+        <button class="as-table" type="button">Table</button>
+      </header>
+      <div data-chart-src="DASH.throughputChart" data-height="360"></div>
+    </div>
+  </section>
+
+  <!-- 03 Error & Load Patterns -->
+  <section id="patterns" class="wrap section" data-toc-label="Patterns">
+    <h2 class="h2 stitch">Error &amp; load patterns</h2>
+    <p class="dash-sec-intro">Failures concentrate in Tuesday and Thursday 09:00 UTC webhook windows rather than peak consumer traffic. Across regions, <code>ap-south</code> trails on p95 speed and cache hit ratio after deployments.</p>
+    <div class="grid cols-2" data-width="wide">
+      <div class="chart-card">
+        <header>
+          <div>
+            <h3>5xx error heatmap (day &times; UTC window)</h3>
+            <p>Peak 0.172% error rate lands Tuesday 09:00–12:00 UTC during batch webhook dispatch.</p>
+          </div>
+          <button class="as-table" type="button">Table</button>
+        </header>
+        <div id="chart-heatmap"></div>
+      </div>
+      <div class="chart-card">
+        <header>
+          <div>
+            <h3>Regional SLO health (0–100)</h3>
+            <p><code>eu-central</code> leads every axis; <code>ap-south</code> needs post-deploy cache pre-warming.</p>
+          </div>
+          <button class="as-table" type="button">Table</button>
+        </header>
+        <div data-chart-src="DASH.regionRadar" data-height="340"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 Endpoint Breakdown -->
+  <section id="endpoints" class="wrap section" data-toc-label="Endpoints">
+    <h2 class="h2 stitch">Endpoint breakdown</h2>
+    <p class="dash-sec-intro">Click any column header to sort by volume, tail latency, or error rate. Endpoints exceeding 0.10% 5xx rate trigger an automatic burn-rate alert.</p>
+    <div class="table-wrap" data-width="wide">
+      <table class="table" data-sortable>
+        <thead>
+          <tr>
+            <th data-sort>Endpoint</th>
+            <th data-sort="num" class="num">Requests</th>
+            <th data-sort="num" class="num">p95</th>
+            <th data-sort="num" class="num">5xx rate</th>
+            <th data-sort>SLO status</th>
+            <th>Bottleneck notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="dash-endpoint"><span class="dash-method">GET</span><code>/v1/catalog</code></span></td>
+            <td class="num nowrap" data-value="148200000">148.2M</td>
+            <td class="num nowrap" data-value="34">34 ms</td>
+            <td class="num nowrap" data-value="0.011">0.011%</td>
+            <td class="nowrap"><span class="tag good dot">Healthy</span></td>
+            <td>
+              <ul>
+                <li>94% edge cache hit ratio in EU and US</li>
+                <li>Brief cold misses in <code>ap-south</code> right after releases</li>
+              </ul>
+            </td>
+          </tr>
+          <tr>
+            <td><span class="dash-endpoint"><span class="dash-method">POST</span><code>/v1/webhooks/dispatch</code></span></td>
+            <td class="num nowrap" data-value="41600000">41.6M</td>
+            <td class="num nowrap" data-value="148">148 ms</td>
+            <td class="num nowrap" data-value="0.164">0.164%</td>
+            <td class="nowrap"><span class="tag bad dot">Breach</span></td>
+            <td>
+              <ul>
+                <li>Worker pool saturates during Tue/Thu 09:00 UTC partner bursts</li>
+                <li>Missing per-tenant token bucket allows retry storms</li>
+              </ul>
+            </td>
+          </tr>
+          <tr>
+            <td><span class="dash-endpoint"><span class="dash-method">GET</span><code>/v1/search</code></span></td>
+            <td class="num nowrap" data-value="84900000">84.9M</td>
+            <td class="num nowrap" data-value="52">52 ms</td>
+            <td class="num nowrap" data-value="0.024">0.024%</td>
+            <td class="nowrap"><span class="tag good dot">Healthy</span></td>
+            <td>
+              <ul>
+                <li>Steady tail latency after Q3 prefix-index tuning</li>
+              </ul>
+            </td>
+          </tr>
+          <tr>
+            <td><span class="dash-endpoint"><span class="dash-method">POST</span><code>/v1/exports/csv</code></span></td>
+            <td class="num nowrap" data-value="6400000">6.4M</td>
+            <td class="num nowrap" data-value="412">412 ms</td>
+            <td class="num nowrap" data-value="0.092">0.092%</td>
+            <td class="nowrap"><span class="tag warn dot">Watch</span></td>
+            <td>
+              <ul>
+                <li>Synchronous full-table scans above 50k rows spike replica CPU</li>
+                <li>Scheduled for async streaming migration in Q1</li>
+              </ul>
+            </td>
+          </tr>
+          <tr>
+            <td><span class="dash-endpoint"><span class="dash-method">GET</span><code>/v1/sessions/verify</code></span></td>
+            <td class="num nowrap" data-value="79100000">79.1M</td>
+            <td class="num nowrap" data-value="18">18 ms</td>
+            <td class="num nowrap" data-value="0.008">0.008%</td>
+            <td class="nowrap"><span class="tag good dot">Healthy</span></td>
+            <td>
+              <ul>
+                <li>Served from local JWKS key ring with zero upstream hops</li>
+              </ul>
+            </td>
+          </tr>
+          <tr>
+            <td><span class="dash-endpoint"><span class="dash-method">PUT</span><code>/v1/records/:id</code></span></td>
+            <td class="num nowrap" data-value="33800000">33.8M</td>
+            <td class="num nowrap" data-value="79">79 ms</td>
+            <td class="num nowrap" data-value="0.041">0.041%</td>
+            <td class="nowrap"><span class="tag good dot">Healthy</span></td>
+            <td>
+              <ul>
+                <li>Occasional optimistic-lock retries on hot workspace keys</li>
+              </ul>
+            </td>
+          </tr>
+          <tr>
+            <td><span class="dash-endpoint"><span class="dash-method">GET</span><code>/v1/metrics/rollup</code></span></td>
+            <td class="num nowrap" data-value="18400000">18.4M</td>
+            <td class="num nowrap" data-value="112">112 ms</td>
+            <td class="num nowrap" data-value="0.074">0.074%</td>
+            <td class="nowrap"><span class="tag warn dot">Watch</span></td>
+            <td>
+              <ul>
+                <li>90-day range queries bypass the 5-minute materialized view</li>
+                <li>Add daily rollup table before Q1 executive review</li>
+              </ul>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 05 Alerts & Methodology -->
+  <section id="alerts" class="wrap section" data-toc-label="Alerts & method">
+    <h2 class="h2 stitch">Alerts &amp; methodology</h2>
+    <p class="dash-sec-intro">Three operational risks threaten the Q1 error budget if traffic grows another 25%. Data provenance and the rollup query are folded below, followed by a shared notes thread.</p>
+
+    <h3 class="h3 dash-sub">Active SLO risks</h3>
+    <div data-risks data-risks-src="DASH.risks"></div>
+
+    <details class="fold dash-fold">
+      <summary>Data methodology &amp; aggregation query</summary>
+      <div class="in">
+        <p>Metrics come from Beacon edge-proxy access logs aggregated into 5-minute warehouse buckets between 2026-10-01 00:00 UTC and 2026-12-31 23:59 UTC. Synthetic uptime probes and internal load-balancer health checks are excluded.</p>
+        <p>Availability counts HTTP 5xx responses and upstream gateway timeouts against total non-probe traffic. Client-side 4xx responses are tracked separately and do not consume the availability error budget.</p>
+        <pre data-lang="sql" data-numbers data-copy>SELECT
+  date_trunc('day', bucket_ts) AS day,
+  route_template,
+  region,
+  SUM(request_count) AS requests,
+  ROUND(100.0 * SUM(status_5xx) / NULLIF(SUM(request_count), 0), 4) AS err_pct,
+  percentile_cont(0.95) WITHIN GROUP (ORDER BY p95_ms) AS p95_ms
+FROM telemetry.edge_rollup_5m
+WHERE bucket_ts >= TIMESTAMP '2026-10-01 00:00:00Z'
+  AND bucket_ts <  TIMESTAMP '2027-01-01 00:00:00Z'
+  AND is_synthetic_probe = FALSE
+GROUP BY 1, 2, 3
+ORDER BY day DESC, requests DESC;</pre>
+      </div>
+    </details>
+
+    <div class="panel dash-notes">
+      <div class="panel-head">
+        <h3>Reader notes</h3>
+        <span class="muted">Saved on this page for the SRE team and agent</span>
+      </div>
+      <div id="dash-comments"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot-note" data-ref-only>
+  Reference artifact · source <code>examples/reference/ref-analytics-dashboard</code> · composable operations dashboard with KPI sparklines, Apache ECharts combo, heatmap and radar charts, sortable tables, SLO risks, and reader notes. Built with the reference kit.
+</footer>
+</body>
+</html>

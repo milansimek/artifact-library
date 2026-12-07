@@ -2,11 +2,11 @@
 
 The full guide with live examples is the `agent-guide` artifact on the server; this file is the offline summary. How to write and structure the content (reader, first screen, chapter menu, plain language, visuals, evidence, self-review) is in `writing.md`.
 
-## Choose the job, then copy its reference
+## Start from a shell, then compose with kit blocks
 
 Make an artifact when a page is clearer than chat: a plan to discuss, progress to watch, finished work to verify, numbers to compare, a decision to record, or questions to answer. Do not make one for a two-line answer.
 
-Find the closest reference (table in SKILL.md, or `artifact search ref-`), then `artifact download <ref-slug> --out ./work`. Each reference is self-contained: `index.html` (with an EDITING GUIDE comment at the top), `data.js` for content, `app.js`/`style.css` for behaviour, and `kit/` for the shared design system. Change the content, keep the plumbing.
+**References are examples and starting shells, not rigid single-use templates.** Find the closest reference (table in SKILL.md, or `artifact search ref-`) or `_template`, then run `artifact download <ref-slug> --out ./work` to get fresh `kit/` and a clean page shell (`header.topbar` + `nav.topnav[data-toc]`, or `.shell` + collapsible `nav.side[data-toc]` for long pages). Keep `kit/` and the shell, **drop any custom `app.js`/`data.js` scaffolding that doesn't fit**, and **freely combine kit blocks from multiple references and `<server>/artifacts/reference-collection/kit.html`** (the complete live catalog of every kit block) into one coherent artifact. Keep `Porcelain` (`kit/themes/porcelain/porcelain.css`) as the default style.
 
 ## The shared kit (`kit/`)
 
@@ -17,7 +17,7 @@ Every artifact keeps the kit it was published with. Take `kit/` from a reference
 - Blocks for explaining (in `kit.js` and `kit.css`; markup examples in `writing.md` §5):
   - `[data-toc]` on a `nav.topnav` inside the sticky `header.topbar` (default) or a `nav.side` in `.shell` (long documents): filled with a link to every `section[id]` that has an `h2`, with scroll-spy and a Contents button on phones. Never in the page body. Main chapters only: sections nested inside a chapter (questions, findings) are its items; `data-toc-skip` leaves a section out. In `.shell`, `.side` is collapsible on desktop and tablet (`> 1000 px`) via `[data-side-toggle]` in `.topbar` (auto-added if absent, state persisted in `localStorage`) and resizable down to `172 px` by dragging its right edge (`.kit-side-grip`, double-click to reset); on narrow screens (`<= 1000 px`) it opens as a slide-over drawer with a backdrop scrim and closes on `Esc`.
   - `[data-flow]` with JSON `{steps:[{title, text, tag?, files?}], caption?, direction?: "right"|"down", rows?:[{label, steps}]}`, or `Kit.flow(el, spec)`: a flow diagram that stacks vertically on phones.
-  - `table.table.compare` with `tr.rec` on the recommended row: options compared on the same criteria. Put `<ul><li>` or `<br>` inside `<td>` cells for multi-point entries; add `data-width="wide"` or `data-width="full"` on `.table-wrap` for wide tables (`artifact lint` warns `table-scrolls-desktop`).
+  - `table.table.compare` with `tr.rec` on the recommended row: options compared on the same criteria (plain `.table-wrap > table` also gets clean kit table styling even without `class="table"`, while `table.table.compare` adds comparison styling). Put `<ul><li>` or `<br>` inside `<td>` cells for multi-point entries; add `data-width="wide"` or `data-width="full"` on `.table-wrap` for wide tables (`artifact lint` warns `table-scrolls-desktop`).
   - `[data-risks]` with JSON `[{risk, likelihood: "low"|"medium"|"high", impact?, plan}]`, or `Kit.risks(el, rows)`: a risk table with likelihood as word and colour. `risk`, `impact` and `plan` accept strings (newlines, `- ` bullet lists, `**bold**`, `` `code` ``) or arrays of bullet items.
   - `.ba` with `figure.before` and `figure.after`: before/after side by side.
   - `.delta` with `.changes` and `.stays`: what changes and what stays the same.
@@ -86,7 +86,8 @@ Store human-readable labels next to ids so `artifact feedback` output makes sens
 - A wall of markdown pasted into HTML — use structure: hero, stats, sections, cards.
 - Engineer shorthand ("Reacquire lock, check existence, requeue") — write full sentences for the named reader.
 - A process or comparison described in paragraphs — draw it with `[data-flow]` or `table.compare`.
-- A review that pastes the whole diff and says why nowhere — copy `ref-code-review`: each change with its reasoning and a short `[data-diff]` of the lines that matter (`ref-code-walkthrough` when the reviewer must read every line of a diff).
+- Forcing content into one reference's custom `app.js`/`data.js` schema when it doesn't fit — keep `kit/` and the page shell, drop unused scaffolding, and compose declarative kit blocks from `kit.html` and whichever references fit each chapter.
+- A review that pastes the whole diff and says why nowhere — start from `ref-code-review` (or drop `[data-diff]` snippets into your own chapter): each change with its reasoning and only the lines that matter (`ref-code-walkthrough` when the reviewer must read every line of a diff).
 - Thirty screenshots loaded with the page — `img[data-src]` or a `[data-gallery]` loads them as the reader scrolls.
 - A questionnaire renderer copied into a plan or review — put a `[data-questions]` block in the chapter instead.
 - A runbook or to-do renderer copied into a page — use a `[data-steps]` block instead, so fixes reach your page too.

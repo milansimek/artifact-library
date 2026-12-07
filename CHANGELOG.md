@@ -4,6 +4,25 @@ All notable changes to Artifact Library. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-07
+
+### Added
+- **Two new flagship references (`ref-technical-plan` and `ref-analytics-dashboard`).**
+  - `ref-technical-plan`: scrollable architecture and implementation plan on `.shell` + collapsible/resizable `<nav class="side" data-toc>` combining Mermaid `[data-diagram]` (Compact Dagre with semantic roles + `sequenceDiagram`), `[data-flow]`, wide `table.table.compare` with `tr.rec` and bulleted cells, `[data-risks]`, `.ba`/`.delta`, Shiki `pre[data-lang="ts"][data-numbers][data-lines]`, embedded self-contained `[data-questions]` (`details` + `evidence` + `why`), and embedded `[data-steps]` to-dos (`runs: false`, `owner`/`due`/`link`).
+  - `ref-analytics-dashboard`: operational telemetry dashboard on `<nav class="topnav" data-toc>` showcasing Apache ECharts (`[data-chart]` combo bar+line with `dataZoom`, theme-reactive heatmap, and radar with `.as-table` toggles), `Kit.chart.spark` KPI tiles, wide sortable tables, `[data-risks]`, and SQL methodology fold.
+
+### Changed
+- **Composable references guidance across skill & docs.** Rewrote `SKILL.md`, `references/writing.md`, `references/building-artifacts.md`, `agent-guide`, `reference-collection`, `docs/reference-collection.md`, and `README.md` so agents treat references as starting shells and composable building blocks (combining sections from multiple references and `kit.html`, dropping unused `app.js`/`data.js` scaffolding) rather than rigid 1:1 templates. Added a "Mix and match blocks across references" cheat-sheet table.
+- **Modernized 4 existing references to current kit & shared-library features.**
+  - `ref-architecture-tour`: replaced hand-coded fixed-viewBox SVGs and manual YAML spans with official Mermaid `[data-diagram]` (`flowchart TB` with semantic roles + `sequenceDiagram`), `[data-flow]`, Shiki `pre[data-lang="yaml"][data-numbers][data-lines]`, and `<nav class="side" data-toc>`.
+  - `ref-decision-questionnaire`: added `<nav class="topnav" data-toc>`, upgraded all 6 questions to structured self-contained `details` + `evidence` + `why`, and removed bare finding codes.
+  - `ref-implementation-review`: replaced custom zoom/compare/todo widgets with `img[data-src]`, `img[data-annotate]`, `[data-gallery]` (`annotated`, `compare`, `grid`), `[data-steps]` (`runs: false`), and `<nav class="topnav" data-toc>`.
+  - `ref-codebase-map`: migrated the hand-rolled treemap to `Kit.libs.load("d3")` with live kit tokens (`Kit.libs.color`) and `kit:theme` redraws, plus `<nav class="topnav" data-toc>`.
+
+### Fixed
+- **Trimmed placeholder `y2="2000"` lifelines in Mermaid `sequenceDiagram`.** Added `trimSequenceLifelines()` before `fitViewBoxToBBox()` in `/_artifact/libs/diagram.js` so `sequenceDiagram` with `mirrorActors: false` trims Mermaid's placeholder `2000 px` actor lifelines cleanly to ~24 px below the lowest message/note instead of expanding `viewBox` with hundreds of pixels of empty space (preserving `mirrorActors: true` and destroyed actors).
+- **Zero `small-text` lint warnings on `[data-steps]`.** Bumped `.kit-st-last` and `.kit-st-who` in `kit.css` from `11.5 px` to `12 px`.
+
 ## [0.18.2] - 2026-12-04
 
 ### Changed
