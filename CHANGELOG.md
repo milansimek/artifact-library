@@ -4,6 +4,11 @@ All notable changes to Artifact Library. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-11
+
+### Changed
+- **The library's tag row keeps to one line.** It shows the most used tags (the chosen tag first) and ends in a "+N more" chip that opens the full list, with "Show fewer" to fold it again; it fits the line again when the window is resized. On a phone the tags no longer fill the first screen.
+
 ## [0.20.0] - 2026-12-11
 
 ### Added
