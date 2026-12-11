@@ -388,7 +388,7 @@ export const inboxScript = String.raw`(() => {
     check: '<path d="m3.5 8.5 3 3 6-7"/>', done: '<rect x="2.5" y="3" width="11" height="3" rx="1"/><path d="M3.5 6v6.5h9V6M6.5 8.5h3"/>',
     clock: '<circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2 1.3"/>', ext: '<path d="M9 3h4v4M13 3 7.5 8.5M11.5 9.5V13H3V4.5h3.5"/>',
     send: '<path d="M2.5 8h10M9 4l4 4-4 4"/>', chat: '<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>',
-    spark: '<path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M12 4l-2 2M6 10l-2 2"/>', fold: '<path d="m4 6 4 4 4-4"/>',
+    checks: '<path d="M12 4 4.7 11.3 1.3 8M14.7 6.7l-5 5-1-1"/>', fold: '<path d="m4 6 4 4 4-4"/>',
     approve: '<path d="m3.5 8.5 3 3 6-7"/>', changes: '<path d="M3 13h2.5L13 5.5 10.5 3 3 10.5V13Z"/>'
   };
   function icon(name) { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true">' + PATHS[name] + '</svg>'; return t.content.firstChild; }
@@ -785,7 +785,7 @@ export const inboxScript = String.raw`(() => {
        h('button', { type: 'button', class: 'btn dark', onclick: () => sendNow(true) }, 'Send anyway', key('↵'))]);
     const recommendable = (item.questions || []).some(q => q.type !== 'text' && q.recommended && !(p.answers[q.id] && p.answers[q.id].value && p.answers[q.id].value.choice));
     bar('', p.answered + ' of ' + p.total + ' answered', changed ? 'Changes not sent yet' : 'Answers save as you go', h('span', { class: 'ib-meter' + (open ? '' : ' full'), 'aria-hidden': 'true' }, h('i', { style: 'width:' + (p.total ? Math.round(p.answered / p.total * 100) : 0) + '%' })),
-      [recommendable ? h('button', { type: 'button', class: 'btn', onclick: acceptAll }, icon('spark'), phone.matches ? 'Accept all' : 'Accept all recommended') : null,
+      [recommendable ? h('button', { type: 'button', class: 'btn', onclick: acceptAll }, icon('checks'), phone.matches ? 'Accept all' : 'Accept all recommended') : null,
        h('button', { type: 'button', class: 'btn primary', onclick: () => sendNow(false) }, icon('send'), (changed ? 'Send changes to ' : 'Send to ') + name, key('↵'))].filter(Boolean));
   }
   async function acceptAll() {

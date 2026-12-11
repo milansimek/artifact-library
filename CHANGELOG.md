@@ -4,6 +4,11 @@ All notable changes to Artifact Library. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.21.1] - 2026-12-11
+
+### Changed
+- **Accept all shows a double checkmark** in the inbox instead of a sparkle.
+
 ## [0.21.0] - 2026-12-11
 
 ### Added
