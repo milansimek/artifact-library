@@ -18,7 +18,8 @@ export const installHtml = `<div id="install" class="install" hidden><button typ
 export const pwaScript = String.raw`(() => {
   // The service worker shows notifications and an offline page; the app can be installed once it runs.
   if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('/_artifact/sw.js', { scope: '/' }).catch(() => {}); });
-  const standalone = matchMedia('(display-mode: standalone)'), systemDark = matchMedia('(prefers-color-scheme: dark)');
+  // The installed app's window: standalone, or on desktop with the title bar overlay on (window-controls-overlay).
+  const standalone = matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)'), systemDark = matchMedia('(prefers-color-scheme: dark)');
   const installed = () => standalone.matches || navigator.standalone === true;
 
   // The browser's bar (and the installed app's title bar) takes the color of the page's top bar over its background,
@@ -61,6 +62,8 @@ const offlinePage = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 
 const serviceWorker = `const OFFLINE = ${JSON.stringify(offlinePage)};
 self.addEventListener('install', () => self.skipWaiting());
+// Pages open before the worker took over are controlled at once, so a notification click can navigate them.
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.mode !== 'navigate' || request.method !== 'GET') return;
@@ -79,9 +82,18 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const url = new URL(event.notification.data && event.notification.data.url || '/', self.location.origin).href;
-  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
-    const open = windows.find(client => client.url === url);
-    return open ? open.focus() : self.clients.openWindow(url);
+  // One app window: the window already showing the page, else the focused or visible one (an inbox first), goes
+  // there; a new window only when none is open or it cannot be navigated.
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async windows => {
+    const same = windows.find(client => client.url === url);
+    if (same) return same.focus();
+    const rank = client => (client.focused ? 0 : client.visibilityState === 'visible' ? 2 : 4) + (new URL(client.url).pathname.startsWith('/inbox') ? 0 : 1);
+    const target = windows.filter(client => new URL(client.url).origin === self.location.origin).sort((a, b) => rank(a) - rank(b))[0];
+    if (target) {
+      const moved = await target.navigate(url).catch(() => null);
+      if (moved) return moved.focus();
+    }
+    return self.clients.openWindow(url);
   }));
 });
 `;
@@ -91,12 +103,14 @@ function manifest(inbox: boolean) {
   const shortcut = (name: string, url: string, description: string) => ({ name, url, description, icons: [{ src: '/_artifact/icon-192.png', sizes: '192x192', type: 'image/png' }] });
   return JSON.stringify({
     id: '/', name: 'Artifact Library', short_name: 'Artifacts', description: 'Published artifacts, every version, and what agents ask you.',
-    start_url: '/', scope: '/', display: 'standalone', background_color: '#f6f8fc', theme_color: '#f6f8fc',
+    start_url: '/', scope: '/', display: 'standalone', display_override: ['window-controls-overlay'], background_color: '#f6f8fc', theme_color: '#f6f8fc',
     icons: [
       { src: '/_artifact/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/_artifact/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
       { src: '/_artifact/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
     ],
+    // One app window: opening the app, a shortcut or a captured link reuses the open window instead of adding one.
+    launch_handler: { client_mode: ['navigate-existing', 'auto'] }, handle_links: 'preferred',
     shortcuts: [shortcut('Library', '/', 'Every published artifact'), ...(inbox ? [shortcut('Inbox', '/inbox', 'What agents ask you')] : [])]
   });
 }

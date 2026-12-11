@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { chromium, type BrowserContext } from 'playwright';
 import { buildApp } from '../src/app.js';
 import { parseUsers } from '../src/identity.js';
@@ -137,4 +138,82 @@ test('in the installed app the artifact toolbar leads back, the theme is shared 
   await installed.waitForFunction(before => document.querySelector('meta[name="theme-color"]')!.getAttribute('content') !== before, light);
   await installed.goto(origin + '/', { waitUntil: 'load' });
   assert.equal(await installed.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark', 'the library opens dark before its script runs');
+});
+
+test('Ctrl+K goes to an artifact or an inbox item from the library, the inbox and artifact pages, and leaves a page its own Ctrl+K', {
+  skip: !browserAvailable && 'Chromium is not installed', timeout: 120_000
+}, async t => {
+  const { app, origin } = await serve(t, { users });
+  const publish = async (slug: string, title: string, content: string) => assert.equal((await app.inject({ method: 'POST', url: '/api/v1/artifacts',
+    headers: { 'content-type': 'application/gzip', 'x-artifact-slug': slug, 'x-artifact-title': title }, payload: await archive([{ name: 'index.html', content }]) })).statusCode, 201);
+  await publish('notes', 'Field notes', '<!doctype html><title>Field notes</title><p>Notes</p>');
+  await publish('own-keys', 'Own keys', `<!doctype html><title>Own keys</title><script>addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); document.title = 'own'; } });</script><p>Keys</p>`);
+  const sent = (await app.inject({ method: 'POST', url: '/api/v1/inbox/messages', payload: {
+    to: 'alice', title: 'Pick a database', brief: 'The shop needs storage.', need: 'Choose.',
+    questions: [{ id: 'db', title: 'Which database?', options: [{ id: 'pg', label: 'Postgres' }, { id: 'lite', label: 'SQLite' }] }],
+    from: { agent: 'claude-code', machine: 'devbox', project: 'shop' } } })).json();
+  const browser = await chromium.launch({ headless: true, channel: 'chromium' });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const option = (text: string) => page.locator('artifact-switcher [role=option]', { hasText: text });
+  const go = async (query: string, first: string, url: RegExp) => {
+    await page.keyboard.press('ControlOrMeta+k');
+    await option('Library').waitFor();
+    await page.keyboard.type(query);
+    await page.locator('artifact-switcher [role=option][aria-selected=true]', { hasText: first }).waitFor();
+    await Promise.all([page.waitForURL(url), page.keyboard.press('Enter')]);
+  };
+
+  // From the library: what needs you is offered before anything is typed; typing finds an artifact.
+  await page.goto(origin + '/', { waitUntil: 'load' });
+  await page.keyboard.press('ControlOrMeta+k');
+  await option('Pick a database').waitFor();
+  await page.keyboard.press('Escape');
+  await go('field', 'Field notes', /\/artifacts\/notes\//);
+  // From an artifact page: an inbox item, found by its title.
+  await go('database', 'Pick a database', new RegExp(`/inbox/${sent.id}$`));
+
+  // In the inbox, typing in the palette never reaches the inbox's own keys (e marks an item done).
+  await page.locator('.ib-item').first().waitFor();
+  await page.keyboard.press('ControlOrMeta+k');
+  await option('Library').waitFor();
+  await page.keyboard.type('e');
+  await page.keyboard.press('Escape');
+  assert.equal((await app.inject('/api/v1/inbox')).json().items[0].state, 'needs-you');
+
+  // A page that answers Ctrl+K itself keeps it.
+  await page.goto(origin + '/artifacts/own-keys/', { waitUntil: 'load' });
+  await page.waitForFunction(() => (window as unknown as { __artifactSwitcher?: boolean }).__artifactSwitcher);
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.waitForFunction(() => document.title === 'own');
+  assert.equal(await page.locator('artifact-switcher dialog[open]').count(), 0);
+  assert.deepEqual(errors, []);
+});
+
+test('a notification click brings an open window to the item instead of opening another', async t => {
+  const { app, origin } = await serve(t, {});
+  const worker = (await app.inject('/_artifact/sw.js')).body;
+  type Window = { url: string; focused: boolean; visibilityState: string; went?: string; raised?: boolean };
+  const click = async (windows: Window[], url: string) => {
+    const handlers: Record<string, (event: unknown) => void> = {}, opened: string[] = [];
+    const clients = windows.map(w => Object.assign(w, {
+      navigate(to: string) { w.went = to; w.url = to; return Promise.resolve(w); }, focus() { w.raised = true; return Promise.resolve(w); }
+    }));
+    vm.runInNewContext(worker, { URL, self: { addEventListener: (name: string, handler: (event: unknown) => void) => { handlers[name] = handler; }, location: new URL(origin),
+      clients: { matchAll: async () => clients, openWindow: async (to: string) => { opened.push(to); } } } });
+    let done: Promise<unknown> = Promise.resolve();
+    handlers.notificationclick!({ notification: { close() {}, data: { url } }, waitUntil(promise: Promise<unknown>) { done = promise; } });
+    await done;
+    return opened;
+  };
+  const item = origin + '/inbox/msg-1';
+  const library = { url: origin + '/', focused: true, visibilityState: 'visible' }, artifact = { url: origin + '/artifacts/notes/', focused: false, visibilityState: 'hidden' };
+  assert.deepEqual(await click([artifact, library], '/inbox/msg-1'), [], 'no new window');
+  assert.deepEqual([library.went, library.raised, artifact.went], [item, true, undefined], 'the window in front goes to the item');
+  const showing = { url: item, focused: false, visibilityState: 'hidden' };
+  assert.deepEqual(await click([{ url: origin + '/', focused: true, visibilityState: 'visible' }, showing], '/inbox/msg-1'), []);
+  assert.deepEqual([showing.went, showing.raised], [undefined, true], 'a window already showing the item comes forward as it is');
+  assert.deepEqual(await click([], '/inbox/msg-1'), [item], 'with no window open, one opens');
 });

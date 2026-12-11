@@ -8,6 +8,7 @@ import { contentType, lookup } from 'mime-types';
 import { packArchive } from './archive.js';
 import { serveFile } from './serving.js';
 import { noticeScript } from './notice.js';
+import { switcherScript } from './switcher.js';
 import { libraryHtml, libraryCss, libraryScript, themeScript } from './library.js';
 import { libraryListLayoutCss } from './library-list-layout.js';
 import { catalogTags, queryCatalog, type CatalogQuery } from './catalog.js';
@@ -424,6 +425,7 @@ export async function buildApp(options: AppOptions) {
   registerLibs(app, options.libsDir ? path.resolve(options.libsDir) : undefined, '/_artifact/libs/');
   registerLibs(app, options.libsDir ? path.resolve(options.libsDir) : undefined, '/share/_artifact/libs/'); // for shared pages: only /share/ is public
   app.get('/_artifact/notice.js', (_request, reply) => reply.type('application/javascript; charset=utf-8').header('Cache-Control', 'no-cache').send(noticeScript));
+  app.get('/_artifact/switcher.js', (_request, reply) => reply.type('application/javascript; charset=utf-8').header('Cache-Control', 'no-cache').send(switcherScript));
   // Share links. Unknown, stopped and archived links all answer the same 404, so a link reveals nothing once it is cut off.
   app.route<{ Params: { token: string } }>({ method: ['GET', 'HEAD'], url: '/share/:token', handler: async (request, reply) => {
     if (!storage.shared(request.params.token)) return reply.code(404).header('Cache-Control', 'no-store').header('X-Robots-Tag', 'noindex').type('text/html; charset=utf-8').send(shareGonePage());

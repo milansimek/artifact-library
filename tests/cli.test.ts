@@ -440,6 +440,47 @@ test('CLI ask is off until this machine sets a user, then reaches that user, say
   assert.equal((await fetch(`${server}/artifacts/${mcpSlug}/_versions/1/media/shots/flow.png`)).status, 200);
 });
 
+test('CLI ask --after sends only after the delay, checks the file first, and --wait prints what the person sends', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'artifact-ask-after-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const seedDir = path.join(root, 'seed');
+  await mkdir(path.join(seedDir, 'ref-plan', 'files', 'kit'), { recursive: true });
+  await writeFile(path.join(seedDir, 'ref-plan', 'artifact.json'), JSON.stringify({ slug: 'ref-plan', title: 'Plan', description: 'A reference.' }));
+  await writeFile(path.join(seedDir, 'ref-plan', 'files', 'index.html'), '<title>Plan</title>');
+  await writeFile(path.join(seedDir, 'ref-plan', 'files', 'kit', 'kit.js'), '');
+  const { parseUsers } = await import('../src/identity.js');
+  const server = await listening(t, root, 'server', { seedDir, users: parseUsers({ users: [{ id: 'alice', name: 'Alice' }] }) });
+  const env: NodeJS.ProcessEnv = { ...process.env, CLAUDE_PID: '', ARTIFACT_CONFIG_DIR: path.join(root, 'config'), ARTIFACT_STATE_DIR: path.join(root, 'state'), ARTIFACT_SERVER_URL: server };
+  delete env.ARTIFACT_TOKEN;
+  const run = runner(env);
+  await run(['config', 'set', 'user', 'alice']);
+  const items = async () => (await (await fetch(`${server}/api/v1/inbox`)).json() as { items: { id: string }[] }).items;
+  // A broken file fails at once, not after the delay.
+  const broken = path.join(root, 'broken.json');
+  await writeFile(broken, '{"title": ');
+  const started = Date.now();
+  assert.equal((await run(['ask', '--file', broken, '--after', '1m'], 1)).error.code, 'INVALID_JSON');
+  assert.ok(Date.now() - started < 30000);
+  const file = path.join(root, 'ask.json');
+  await writeFile(file, JSON.stringify({ title: 'Pick a database', brief: 'Postgres or SQLite?', need: 'Choose one.', questions: [{ id: 'db', title: 'Database', options: [{ id: 'pg', label: 'Postgres' }] }] }));
+  const asking = run(['ask', '--file', file, '--after', '3s', '--wait', '--timeout', '1m', '--json'], 0, {}, false);
+  await new Promise(resolve => setTimeout(resolve, 1500));
+  assert.deepEqual(await items(), [], 'nothing is sent during the delay');
+  let sent: { id: string }[] = [];
+  for (const deadline = Date.now() + 30000; !sent.length && Date.now() < deadline;) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    sent = await items();
+  }
+  assert.equal(sent.length, 1);
+  const save = (key: string, value: unknown) => fetch(`${server}/api/v1/artifacts/${sent[0]!.id}/data/${key}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value, author: 'Alice' }) });
+  await save('answer.db', { choice: 'pg' });
+  // --json prints the receipt, then the wait result.
+  const [receipt, answers] = (await asking as string).split(/\n(?=\{)/).map(part => JSON.parse(part));
+  assert.equal(receipt.id, sent[0]!.id);
+  assert.equal(answers.status, 'ready');
+  assert.deepEqual(answers.documents.map((d: { key: string }) => d.key), ['answer.db']);
+});
+
 test('the sender names the coding agent from its own variable before the generic AI_AGENT', async () => {
   const { detectAgent } = await import('../src/operations.js');
   assert.equal(detectAgent({ ANTIGRAVITY_AGENT: '1' }), 'Antigravity');

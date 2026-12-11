@@ -6,8 +6,8 @@ Artifact Library is one container with a data volume. It needs no database and r
 
 | Image | Size | Notes |
 |---|---|---|
-| `ghcr.io/milansimek/artifact-library:0.21.2` (`:0.20`, `:latest`) | ~1.3 GB | Includes Chromium for server-side preview images |
-| `ghcr.io/milansimek/artifact-library:0.21.2-slim` (`:slim`) | ~290 MB | No Chromium; previews off, the library shows placeholders |
+| `ghcr.io/milansimek/artifact-library:0.22.0` (`:0.20`, `:latest`) | ~1.3 GB | Includes Chromium for server-side preview images |
+| `ghcr.io/milansimek/artifact-library:0.22.0-slim` (`:slim`) | ~290 MB | No Chromium; previews off, the library shows placeholders |
 
 Both are built for `linux/amd64` and `linux/arm64`.
 
@@ -15,7 +15,7 @@ Both are built for `linux/amd64` and `linux/arm64`.
 
 ```bash
 docker run -d --name artifacts -p 3000:3000 -v artifact-data:/data \
-  -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/milansimek/artifact-library:0.21.2
+  -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/milansimek/artifact-library:0.22.0
 ```
 
 Open <http://localhost:3000>. A new server seeds the agent guide, the reference collection and the CLI download page on first start.
@@ -121,6 +121,10 @@ The page must be served over HTTPS (Tailscale Serve, Cloudflare, a TLS proxy); b
 ## Installing the app
 
 The library and the inbox install as an app (a web app manifest at `/_artifact/manifest.webmanifest` and a service worker at `/_artifact/sw.js`, both served by the server). Chrome, Edge and Android show **Install app** in the library and inbox header; on iPhone and iPad the same button explains Share → Add to Home Screen. The app opens in its own window at the library, with shortcuts to the Library and (on a server with `USERS_FILE`) the Inbox; its icon shows how many inbox items need you where the system supports badges. In the app the version toolbar on artifact pages adds **Back** and **Inbox**, and links to this server's pages that would open a new tab open in the app.
+
+- **Ctrl+K** (⌘K on a Mac) opens a quick switcher on the library, the inbox and artifact pages, in the app and in browser tabs: it finds artifacts and, on a server with `USERS_FILE`, your inbox items.
+- **One window.** Opening the app again, a shortcut, or a link to the server that the browser hands to the app (Chrome and Edge, when link capturing is on for the app) reuses the open window; a notification click takes the open window to the item instead of opening another.
+- **Title bar on desktop.** Chrome and Edge show a chevron in the app's title bar that hides it (window controls overlay). The library and inbox top bars then sit in the title bar and drag the window; on artifact pages the toolbar puts a slim draggable strip there with **Back**, **Library** and **Inbox** and moves the page below it (a fixed or sticky header of the artifact's own, other than the kit's top bar, can sit under that strip; the chevron brings the normal title bar back).
 
 - Browsers install only over HTTPS (or `localhost`).
 - The service worker caches nothing. It passes page loads to the network and only shows a small "You're offline" page when that fails; every other request (the API, `artifact wait` long-polls, saves, uploads, range requests) and every share link (`/share/`) bypasses it.

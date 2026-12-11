@@ -4,6 +4,16 @@ All notable changes to Artifact Library. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-11
+
+### Added
+- **Quick switcher: Ctrl+K (⌘K on a Mac).** On the library, the inbox and every artifact page, Ctrl+K opens a small palette: type to find artifacts (the library's search) and, on servers with `USERS_FILE`, your inbox items by title, agent, session or project; with nothing typed it offers Library, Inbox, what needs you and the recently updated artifacts. ↑/↓ and Enter (or a click) open one in the same window, Esc closes. An artifact page that uses Ctrl+K itself keeps it. Works in browser tabs and in the installed app; the inbox's key list shows it.
+- **The desktop app's title bar holds the top bar.** Installed on desktop Chrome or Edge, the app can hide its title bar (the chevron in the title bar switches it): the library and inbox top bars then sit in the title bar next to the window buttons and drag the window, and artifact pages get a slim draggable strip there with Back, Library and Inbox, with the page (and a kit page's sticky top bar) moved below it.
+- **`artifact ask --after 2m --wait`: ask in chat first, fall back to the inbox.** `--after <duration>` sends the message only after the delay (the file, its images and the recipient are checked at once; stopping the command before then sends nothing), and `--wait` prints the receipt, waits until the person answers in the inbox (Send, a reply in the thread, or Done; like `artifact wait <slug>`; `--timeout`, default `24h`, exit 4 when it passes) and prints what they sent. The artifact-inbox skill teaches agents with a background shell to ask the same question in chat and run this in the background, and to stop it when the person answers in chat (closing the item with `artifact inbox done <id>` if it was already sent).
+
+### Changed
+- **One app window.** Opening the installed app again, one of its shortcuts or a link to the server (where the browser lets the app capture links) reuses the open app window instead of adding another. A notification click brings the window already showing that item forward, or else takes the window in front (an inbox window first) to the item; a new window opens only when none is open.
+
 ## [0.21.2] - 2026-12-11
 
 ### Fixed

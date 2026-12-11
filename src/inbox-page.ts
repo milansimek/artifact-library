@@ -5,12 +5,13 @@
 import { pushHtml } from './push.js';
 import { appHead, installHtml } from './pwa.js';
 import { APP_VERSION } from './shared.js';
+import { switcherTag } from './switcher.js';
 
 const head = (title: string) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>${title}</title>${appHead('#fdfdfe', '#090a0c')}`;
 
 export const inboxHtml = `<!doctype html><html lang="en"><head>${head('Inbox · Artifact Library')}
 <link rel="stylesheet" href="/_artifact/kit/kit.css?v=${APP_VERSION}"><link rel="stylesheet" href="/_artifact/inbox.css?v=${APP_VERSION}"><link rel="stylesheet" href="/_artifact/kit/themes/porcelain/porcelain.css?v=${APP_VERSION}">
-<script src="/_artifact/kit/kit.js?v=${APP_VERSION}" defer></script><script src="/_artifact/kit/kit-data.js?v=${APP_VERSION}" defer></script><script src="/_artifact/inbox.js?v=${APP_VERSION}" defer></script><script src="/_artifact/push.js?v=${APP_VERSION}" defer></script>
+<script src="/_artifact/kit/kit.js?v=${APP_VERSION}" defer></script><script src="/_artifact/kit/kit-data.js?v=${APP_VERSION}" defer></script><script src="/_artifact/inbox.js?v=${APP_VERSION}" defer></script><script src="/_artifact/push.js?v=${APP_VERSION}" defer></script>${switcherTag}
 </head><body>
 <div class="ib-app">
 <header class="topbar ib-top">
@@ -31,7 +32,7 @@ ${pushHtml}
 <select class="ib-select ib-filter-select" data-filter-select aria-label="Show"></select>
 </div>
 <div class="ib-items" data-items><p class="ib-empty">Loading your inbox…</p></div>
-<p class="ib-keys"><span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>1</kbd>–<kbd>4</kbd> pick</span><span><kbd>e</kbd> done</span><span><kbd>↵</kbd> send</span></p>
+<p class="ib-keys"><span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>1</kbd>–<kbd>4</kbd> pick</span><span><kbd>e</kbd> done</span><span><kbd>↵</kbd> send</span><span><kbd data-switcher-key>Ctrl</kbd><kbd>K</kbd> go to</span></p>
 </section>
 <section class="ib-detail" aria-label="Message" data-detail tabindex="-1"></section>
 </main>
@@ -82,7 +83,7 @@ body{overflow:hidden;font-size:14px}
 
 /* Top bar */
 /* Clear of notches and the home indicator in the installed app (viewport-fit=cover) */
-.ib-top{position:relative;gap:14px;height:calc(var(--bar) + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);padding-left:max(clamp(12px,2vw,24px),env(safe-area-inset-left));padding-right:max(clamp(12px,2vw,24px),env(safe-area-inset-right))}
+/* .ib-app raises these over the Clean style's .topbar height, which would drop the notch padding */.ib-app .ib-top{position:relative;gap:14px;height:calc(var(--bar) + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);padding-left:max(clamp(12px,2vw,24px),env(safe-area-inset-left));padding-right:max(clamp(12px,2vw,24px),env(safe-area-inset-right))}
 .ib-top .brand img{display:block;width:28px;height:28px}
 .ib-tabs a{display:inline-flex;align-items:center}
 .ib-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:7px;border-radius:999px;background:var(--accent);color:var(--on-accent);font:600 11px/1 var(--body);font-variant-numeric:tabular-nums}
@@ -350,7 +351,7 @@ body.ib-pick-page{overflow:auto;background:var(--ground)}
   .ib-open .ib-list,.ib-open .ib-top{display:none}
   .ib-open .ib-detail{display:flex}
   .ib-open .ib-app{grid-template-rows:minmax(0,1fr)}
-  .ib-top{gap:10px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .ib-app .ib-top{gap:10px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
   .ib-tabs,.ib-top .brand span,.ib-me b,.ib-me small,.ib-search kbd,.ib-filters,.ib-keys,.ib-bar kbd{display:none}
   .ib-list-title h1 .ib-count{display:inline-grid}
   .ib-search{flex:1;width:auto;min-width:0}
@@ -376,6 +377,28 @@ body.ib-pick-page{overflow:auto;background:var(--ground)}
   .ib-art-info>b{font-size:15.5px}
   .ib-steps li+li::before{display:none}
   .ib-steps{gap:4px 12px}
+}
+/* The desktop app with its title bar overlay on (window-controls-overlay): the top bar is the title bar, clear of the
+   window buttons, and drags the window everywhere but on its controls; it stays when a narrow window opens an item */
+@media (display-mode:window-controls-overlay){
+  .ib-app .ib-top{height:env(titlebar-area-height,33px);gap:10px;padding:0 calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw) + 10px) 0 calc(env(titlebar-area-x,0px) + 10px);-webkit-app-region:drag;app-region:drag}
+  .ib-top a,.ib-top button,.ib-top summary,.ib-top label,.ib-top select,.push-panel,.install-hint{-webkit-app-region:no-drag;app-region:no-drag}
+  .ib-top .brand{gap:8px;font-size:13px}
+  .ib-top .brand img{width:20px;height:20px}
+  .ib-top .ib-tabs{padding:2px;margin-left:8px;border-radius:9px}
+  .ib-top .ib-tabs a{padding:2px 10px;border-radius:7px;font-size:12.5px}
+  .ib-top .ib-count{min-width:16px;height:16px;font-size:10px}
+  .ib-top .ib-search{height:26px;border-radius:7px}
+  .ib-top .ib-search kbd{display:none}
+  .ib-top .icon-btn{min-width:28px;height:26px;padding:0 5px;border-radius:7px}
+  .ib-top .icon-btn svg{width:15px;height:15px}
+  .ib-me{font-size:12.5px}
+  .ib-me i{width:22px;height:22px;font-size:9.5px}
+  a.ib-me{padding:2px 8px 2px 2px}
+  .ib-me small{display:none}
+  .push-panel,.install-hint{top:calc(100% + 6px)}
+  .ib-open .ib-top{display:flex}
+  .ib-open .ib-app{grid-template-rows:auto minmax(0,1fr)}
 }`;
 
 export const inboxScript = String.raw`(() => {
@@ -885,7 +908,7 @@ export const inboxScript = String.raw`(() => {
   // leads back (its Back, Library and Inbox).
   document.addEventListener('click', event => {
     const link = event.target.closest && event.target.closest('a[target="_blank"]');
-    if (!link || event.defaultPrevented || !(matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)) return;
+    if (!link || event.defaultPrevented || !(matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches || navigator.standalone === true)) return;
     if (new URL(link.href, location.href).origin === location.origin) { event.preventDefault(); location.assign(link.href); }
   });
 

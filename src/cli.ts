@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createTwoFilesPatch } from 'diff';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { Client, configuration, maskToken, readTracking, resolveToken, retryOperation, setServer, setToken, setUser, type ServerInfo } from './client.js';
 import { localManifest } from './archive.js';
 import { APP_VERSION, API_VERSION, ArtifactError, compareFiles, resolveFile, type Artifact, type Publication, type Version } from './shared.js';
@@ -341,24 +342,24 @@ program.command('feedback').argument('<slug>').description('Show everything read
     output(result, command, feedbackText(slug, result.documents, result.sentAt) + (result.updatedAt ? `\n\nWait for what readers save next: artifact wait ${slug} --since ${result.updatedAt}` : ''));
   });
 
-program.command('wait').argument('<slug>').description('Wait until readers send their answers, comments or verdicts, then show them (exit 4 on timeout). Run it in the background to be told when people respond.')
+const timeoutOption = (command: Command) => command.option('--timeout <duration>', 'Give up after this long, e.g. 9m, 4h, 1d', '24h');
+/** Wait for what readers send on an artifact, then print it (exit 4 on timeout): artifact wait, and artifact ask --wait. */
+async function waitAndShow(api: Client, slug: string, options: { since?: string; prefix?: string; until: 'sent' | 'submitted' | 'any'; timeout: string }, command: Command) {
+  if (!command.optsWithGlobals().json) console.error(`Waiting for ${options.until === 'submitted' ? 'readers to press Send' : 'feedback'} on ${slug} (up to ${options.timeout})…`);
+  const result = await waitForFeedback(api, slug, { since: options.since, prefix: options.prefix, until: options.until, timeoutMs: duration(options.timeout) });
+  const again = `artifact wait ${slug} --since ${result.cursor}${options.until !== 'sent' ? ' --until ' + options.until : ''}`;
+  if (result.status === 'timeout') {
+    output(result, command, `No new feedback on ${slug} since ${result.since} (waited ${options.timeout}).\nKeep waiting: ${again}`);
+    process.exitCode = 4;
+    return;
+  }
+  output(result, command, `${feedbackText(slug, result.documents)}\n\nReply where each person wrote (artifact data append), then wait for more: ${again}`);
+}
+timeoutOption(program.command('wait').argument('<slug>').description('Wait until readers send their answers, comments or verdicts, then show them (exit 4 on timeout). Run it in the background to be told when people respond.')
   .option('--since <date>', 'Only changes after this ISO date (a cursor printed by feedback or wait) or duration; default: when the latest version was published')
   .option('--until <event>', 'sent: each save of readers with instant sync on, or their "Send to agent"; submitted: only "Send to agent" or a page\'s "I\'m done"; any: every save, even held ones', 'sent')
-  .option('--prefix <prefix>', 'Only keys starting with this prefix')
-  .option('--timeout <duration>', 'Give up after this long, e.g. 9m, 4h, 1d', '24h')
-  .action(async (slug, options, command) => {
-    const api = await client(command);
-    const json = command.optsWithGlobals().json;
-    if (!json) console.error(`Waiting for ${options.until === 'submitted' ? 'readers to press Send' : 'feedback'} on ${slug} (up to ${options.timeout})…`);
-    const result = await waitForFeedback(api, slug, { since: options.since, prefix: options.prefix, until: options.until, timeoutMs: duration(options.timeout) });
-    const again = `artifact wait ${slug} --since ${result.cursor}${options.until !== 'sent' ? ' --until ' + options.until : ''}`;
-    if (result.status === 'timeout') {
-      output(result, command, `No new feedback on ${slug} since ${result.since} (waited ${options.timeout}).\nKeep waiting: ${again}`);
-      process.exitCode = 4;
-      return;
-    }
-    output(result, command, `${feedbackText(slug, result.documents)}\n\nReply where each person wrote (artifact data append), then wait for more: ${again}`);
-  });
+  .option('--prefix <prefix>', 'Only keys starting with this prefix'))
+  .action(async (slug, options, command) => waitAndShow(await client(command), slug, options, command));
 
 /* Inbox: ask a person (a user id on the server) and follow up. The answers are the artifact's saved data: artifact wait <slug>.
    Off unless this machine opted in with artifact config set user <id>: every inbox command refuses before reaching the server. */
@@ -366,18 +367,29 @@ const inboxClient = async (command: Command) => { await inboxUser(); return clie
 const agentOption = (command: Command) => command.option('--agent <name>', 'Who is asking (default: the coding agent running this command)')
   .option('--session <label>', 'Which session is asking, so the person tells sessions apart (default: the Claude Code session name, if any)');
 const toOption = (command: Command) => command.option('--to <id>', 'Recipient: a user id on the server (default: the configured user; the inbox stays off without one)');
-agentOption(toOption(program.command('ask').description('Ask a person through their inbox: the server builds a page with your questions; then wait with artifact wait <slug> (needs the inbox on: artifact config set user <id>)')
+agentOption(toOption(timeoutOption(program.command('ask').description('Ask a person through their inbox: the server builds a page with your questions; then wait with artifact wait <slug>, or use --wait (needs the inbox on: artifact config set user <id>)')
   .requiredOption('--file <path>', 'JSON {title, brief, need, questions, attach?, key?, expires?, closesAfter?, kind?, session?}, or - for stdin; the brief is Markdown')
-  .option('--dir <path>', 'Folder the brief\'s image paths are relative to (default: the folder of --file; for stdin, the current folder)')))
+  .option('--dir <path>', 'Folder the brief\'s image paths are relative to (default: the folder of --file; for stdin, the current folder)')
+  .option('--after <duration>', 'Send only after this long, e.g. 2m: ask in chat meanwhile and stop this command if the person answers there (stopped before then, nothing is sent)')
+  .option('--wait', 'After sending, wait until the person answers (presses Send, replies in the thread or marks it done), then print what they sent (like artifact wait <slug>; exit 4 after --timeout)'))))
   .action(async (options, command) => {
+    const delay = options.after === undefined ? 0 : duration(options.after);
+    if (options.wait) duration(options.timeout);
     const input = await jsonInput({ file: options.file }, 'file');
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ArtifactError('INVALID_JSON', '--file must hold a JSON object');
     const { session, ...message } = input as Record<string, unknown>;
     if (session !== undefined && typeof session !== 'string') throw new ArtifactError('INVALID_JSON', 'session in --file must be text');
     const images = await briefImages(message.brief, options.dir ?? (options.file === '-' ? process.cwd() : path.dirname(path.resolve(options.file))));
     const from = await sender(options.agent, options.session ?? session);
-    const receipt = await inboxAsk(await inboxClient(command), { ...message, images, to: await recipient(options.to ?? message.to), from });
+    const api = await inboxClient(command), to = await recipient(options.to ?? message.to);
+    // Everything is checked and read; the delay is a plain sleep, so stopping the command now sends nothing.
+    if (delay) {
+      if (!command.optsWithGlobals().json) console.error(`Sending to ${to} in ${options.after} unless stopped…`);
+      await sleep(delay);
+    }
+    const receipt = await inboxAsk(api, { ...message, images, to, from });
     output(receipt, command, receiptText(receipt, from));
+    if (options.wait) await waitAndShow(api, receipt.slug, { until: 'sent', timeout: options.timeout }, command);
   });
 const inbox = program.command('inbox').description('Put an artifact in a person\'s inbox for review, reply on inbox items and close them (off unless this machine set artifact config set user <id>)');
 agentOption(toOption(inbox.command('send').argument('<slug>').description('Ask a person to review an artifact: it lands in their inbox')

@@ -143,6 +143,7 @@ artifact skill install --agent claude --inbox --overwrite   # artifact-publishin
 ```bash
 artifact ask --file ask.json [--to alice]            # a page with your questions in their inbox; prints its slug
 artifact ask --file - --dir ./shots < ask.json       # JSON on stdin: --dir is where the brief's images are
+artifact ask --file ask.json --after 2m --wait       # send in 2 minutes unless stopped, then wait for the answers
 artifact inbox send q3-review --need "Approve the plan or say what to change" [--to alice] [--key plan]
 artifact inbox show msg-k2m7q4x9a3bd                 # state, what it needs, the thread
 artifact inbox reply msg-k2m7q4x9a3bd "Updated the numbers in version 2"
@@ -150,6 +151,8 @@ artifact inbox done msg-k2m7q4x9a3bd
 ```
 
 `ask.json` is `{title, brief, need, questions, attach?, key?, expires?, closesAfter?, kind?}`: `brief` is Markdown with tables, code, ```` ```mermaid ```` diagrams, ```` ```chart ```` blocks (an ECharts option as JSON) and images (`![caption](shots/a.png)`; the CLI sends the files it names, relative to the JSON file's folder or `--dir`; PNG, JPEG, WebP or GIF, at most 20, 5 MB each; see [api.md](api.md#inbox)), `questions` is the kit's questions block spec, `attach` a list of slugs to link, `key` updates the person's open item (same page, a new version, answers kept) instead of adding another, `kind: "info"` sends a message without questions, `session` labels the session asking (like `--session`). The recipient is `--to`, else the file's `to`, else the configured user; neither `--to` nor `to` works while the inbox is off. The CLI adds who is asking: the coding agent (from `CLAUDECODE`, `OPENCODE_SESSION_ID`, `ANTIGRAVITY_AGENT` or else `AI_AGENT`; `--agent <name>` overrides), the session (in Claude Code the session's name from `~/.claude/sessions/<CLAUDE_PID>.json`, as `/resume` shows it; `--session <label>` on `ask`, `inbox send` and `inbox reply` overrides or sets it for other agents), the host name and the repository's folder name. See [api.md](api.md#inbox) for states and privacy.
+
+`--after <duration>` (`90s`, `2m`) sends only after that delay, so an agent can ask in chat first and fall back to the inbox: the file, its images and the recipient are checked at once, then it prints `Sending to alice in 2m unless stopped…` to stderr and sleeps; stopping the command before then sends nothing. `--wait` prints the receipt (with the inbox item id, to close it with `artifact inbox done <id>` if the person answers elsewhere), waits like `artifact wait <slug>` until they answer (Send, a reply in the item's thread, or Done; the inbox holds answers until Send), and prints what they sent like `artifact feedback`; `--timeout` (default `24h`) ends the wait with exit code 4. With `--json` it prints two JSON documents one after the other: the receipt, then the wait's result (`jq -s '.[1]'` picks the answers).
 
 ## Agents
 

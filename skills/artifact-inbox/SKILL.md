@@ -13,6 +13,7 @@ The inbox is on for a machine only when its owner has set a user (`artifact conf
 ```bash
 artifact ask --file ask.json --json                 # {title, brief, need, questions, attach?, key?, expires?}; images next to ask.json
 artifact wait <slug>                                # in the background; then artifact feedback <slug>
+artifact ask --file ask.json --after 2m --wait      # in the background: ask in chat first (below)
 artifact inbox send login-review --need "Approve the review or say what to change" --key login-review
 artifact inbox show <id>                            # its state, what it needs and the thread
 artifact inbox reply <id> "Done in version 3: the toolbar starts collapsed."
@@ -30,3 +31,15 @@ Write it so the person can act without the conversation:
 - **They answer in their inbox** (`/inbox`): answers saved there reach you when they press Send (`state.submitted`), and their replies in the item's thread wake `artifact wait` too: `artifact feedback` lists them under `comments.inbox`, and `state.inbox` when they mark it done. Reply with `artifact inbox reply <id> "…"`.
 - **Reuse the same `key` for updates** of the same question or review: it updates their open item (same page, new version, answers kept) instead of adding another.
 - **Say which session is asking.** The person may run several agent sessions in one project. In a named Claude Code session, messages carry its name automatically. Otherwise, or when one session works on several tasks, pass `--session "<2-5 word label of the current task>"` on `ask`, `inbox send` and `inbox reply` (`"session"` in ask.json, `session` on the MCP tools).
+
+## Ask in chat first
+
+The person may be at the keyboard: ask in chat, and let the inbox take over only when they don't answer within about two minutes. With a background shell:
+
+1. Write `ask.json` as usual.
+2. Ask the same question in chat as plain text. Never a blocking multiple-choice dialog: it holds the session, so an answer from the inbox can't reach you.
+3. Start `artifact ask --file ask.json --after 2m --wait` in the background. It sends nothing for two minutes, then sends, prints the receipt (`Inbox item: <id>`), waits until they answer in the inbox (Send, a reply in the thread, or Done) and prints what they sent.
+4. If they answer in chat, stop the command; if its output already shows `Inbox item: <id>`, close the item with `artifact inbox done <id>`.
+5. Otherwise read the answers it prints, repeat them in chat and act on them. Exit code 4 means its `--timeout` (default `24h`) passed; keep waiting with the `artifact wait` command it prints.
+
+Without a background shell (MCP only), send right away with `inbox_ask` and wait as usual.

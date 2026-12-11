@@ -156,6 +156,7 @@ Errors: `UNKNOWN_USER` (the message lists the valid ids), `INVALID_INBOX`, `ITEM
 | `/artifacts/:slug/_versions/:n/…` | An immutable snapshot, with the toolbar injected into HTML |
 | `/favicon.ico`, `/_artifact/icon.svg`, `/_artifact/logo.svg`, `/_artifact/logo-dark.svg`, `/_artifact/icon-192.png`, `/_artifact/icon-512.png`, `/_artifact/icon-maskable.png`, `/_artifact/apple-touch-icon.png` | Brand assets and app icons |
 | `/_artifact/notice.js`, `/_artifact/library.css`, `/_artifact/library.js` | Toolbar and library assets |
+| `/_artifact/switcher.js` | The Ctrl+K quick switcher on the library, the inbox and artifact pages (uses the catalog and inbox APIs) |
 | `/_artifact/push.js` | The Notifications bell on the library and the inbox |
 | `/_artifact/manifest.webmanifest`, `/_artifact/sw.js`, `/_artifact/pwa.js` | The installable app: manifest (Inbox shortcut with `USERS_FILE`), service worker (notifications, offline page; caches nothing) and the Install app button |
 

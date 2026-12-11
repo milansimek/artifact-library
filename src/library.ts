@@ -1,6 +1,7 @@
 import { pushHtml } from './push.js';
 import { appHead, installHtml } from './pwa.js';
 import { APP_VERSION } from './shared.js';
+import { switcherTag } from './switcher.js';
 
 /** Applies the theme picked with the theme button before the first paint: kit-theme in localStorage, the key the kit
  *  uses, so one choice serves the library and the inbox. No attribute means the system's. */
@@ -8,7 +9,7 @@ export const themeScript = `<script>try{const t=localStorage.getItem('kit-theme'
 
 export const libraryHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Artifact Library</title><meta name="description" content="Artifact library: published pages and every version.">${appHead('#f6f8fc', '#0d0e11')}${themeScript}<link rel="stylesheet" href="/_artifact/library.css?v=${APP_VERSION}"></head><body><header><a class="brand" href="/" aria-label="Artifact Library home"><img class="logo logo-light" src="/_artifact/logo.svg?v=${APP_VERSION}" alt="Artifact Library" width="204" height="40"><img class="logo logo-dark" src="/_artifact/logo-dark.svg?v=${APP_VERSION}" alt="Artifact Library" width="204" height="40"></a><nav class="tabs" id="tabs" aria-label="Sections" hidden><a href="/" aria-current="page">Library</a><a href="/inbox">Inbox<b id="inbox-count" hidden></b></a></nav><a class="help" href="#publish-help">Publish an artifact</a>${installHtml}<button class="theme" type="button" data-theme-toggle></button>${pushHtml}</header><main><form id="filters" role="search"><label class="search"><span class="sr-only">Search artifacts</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path></svg><input type="search" name="q" id="query" placeholder="Search titles, descriptions, or slugs" autocomplete="off"></label><label class="sort"><span class="sr-only">Sort artifacts</span><select id="sort"><option value="updated-desc">Recently updated</option><option value="created-desc">Recently created</option><option value="title">Title A–Z</option></select></label><label class="since"><span class="sr-only">Updated since</span><select id="since"><option value="">Any time</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label><div class="view-switch" role="group" aria-label="Library view"><button id="grid-button" type="button" aria-pressed="true" title="Grid view">▦ <span>Grid</span></button><button id="list-button" type="button" aria-pressed="false" title="List view">☷ <span>List</span></button></div></form><div id="tags" class="tag-filter" role="group" aria-label="Filter by tag" hidden></div><p id="status" role="status"></p><section id="artifacts" class="artifacts grid" aria-label="Artifacts"></section><div id="empty" class="empty" hidden><img class="empty-mark" src="/_artifact/icon.svg?v=${APP_VERSION}" alt="" width="64" height="64"><h2 id="empty-title">Your library starts here.</h2><p id="empty-copy">Publish a directory from the CLI and its preview will appear here.</p><button id="clear" hidden>Clear filters</button></div><button id="more" class="more" hidden>Load more</button><section id="publish-help" class="publish-help"><div><h2>From a directory to a link.</h2><p>The CLI publishes every page and asset together. The server keeps each version and creates its preview.</p></div><pre><code>artifact publish ./report \\
   --title "Quarterly report" \\
-  --description "Results and next steps."</code></pre></section></main><footer><span>Static artifacts. Permanent snapshots.</span><a href="/api/v1/server">Server information</a></footer><script src="/_artifact/push.js?v=${APP_VERSION}" defer></script><script src="/_artifact/library.js?v=${APP_VERSION}" defer></script></body></html>`;
+  --description "Results and next steps."</code></pre></section></main><footer><span>Static artifacts. Permanent snapshots.</span><a href="/api/v1/server">Server information</a></footer><script src="/_artifact/push.js?v=${APP_VERSION}" defer></script><script src="/_artifact/library.js?v=${APP_VERSION}" defer></script>${switcherTag}</body></html>`;
 
 export const libraryCss = String.raw`:root{
   color-scheme:light;
@@ -193,7 +194,19 @@ footer{padding-top:24px;padding-bottom:calc(30px + env(safe-area-inset-bottom));
 .tabs a:hover{color:var(--ink)}
 .tabs a[aria-current=page]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px var(--shadow)}
 .tabs b{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--blue);color:var(--on-blue);font-size:11px}
-@media(max-width:650px){.tabs a{padding:5px 9px}}`;
+@media(max-width:650px){.tabs a{padding:5px 9px}}
+/* The desktop app with its title bar overlay on (window-controls-overlay): the top bar is the title bar, clear of the
+   window buttons, and drags the window everywhere but on its links and buttons */
+@media(display-mode:window-controls-overlay){
+  header{max-width:none;height:env(titlebar-area-height,33px);gap:18px;padding:0 calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw) + 14px) 0 calc(env(titlebar-area-x,0px) + 14px);-webkit-app-region:drag;app-region:drag}
+  header a,header button,header summary,.push-panel,.install-hint{-webkit-app-region:no-drag;app-region:no-drag}
+  .logo{height:20px}
+  .tabs{padding:2px}
+  .tabs a{padding:2px 10px;font-size:12px}
+  .help,.install button,.theme,.push summary{font-size:12px;padding-top:0;padding-bottom:0}
+  .install svg,.push summary svg,.theme svg{width:16px;height:16px}
+  .push-panel,.install-hint{top:calc(100% + 6px)}
+}`;
 
 export const libraryScript = String.raw`(() => {
   const $ = selector => document.querySelector(selector);
