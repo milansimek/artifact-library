@@ -232,7 +232,8 @@ Diagrams and code colouring use official Mermaid (with lazy `@mermaid-js/layout-
 
 - **One shared library**: every agent on every machine publishes to and reads from the same server. Plans from one agent, progress from another, reviews from a third, all at stable links you and the agents can pass around.
 - **Agent skill** for Claude Code, OpenCode and Codex: `artifact skill install --agent claude`. It teaches the publish → share → wait → feedback → update loop, sets a bar for clear writing and points to the reference collection.
-- **MCP server**: `artifact mcp` gives any MCP client tools to search, browse recent artifacts and versions, publish, update, download, create from a reference, read feedback, wait for feedback, read and write saved data, lint and archive. The skill and the agent guide come with it.
+- **Ask a person**: on servers that know their people (`USERS_FILE`), `artifact ask --file ask.json` turns questions into a page in that person's inbox, and `artifact inbox send <slug> --need "…"` puts an artifact in their inbox for review; the agent waits for the answer with `artifact wait <slug>`. People answer, review and reply in their inbox at `/inbox`. The inbox is opt-in per machine: `artifact config set user <id>` turns it on and `artifact skill install --agent claude --inbox` adds the `artifact-inbox` skill; machines without a user can't send to anyone's inbox.
+- **MCP server**: `artifact mcp` gives any MCP client tools to search, browse recent artifacts and versions, publish, update, download, create from a reference, read feedback, wait for feedback, read and write saved data, ask a person through their inbox (on machines that opted in), lint and archive. The skill and the agent guide come with it.
 - **Self-review with `artifact lint`**: the server renders the page at desktop and phone width and reports what a reader would trip over, with screenshots for agents that have no browser (`--screenshots <dir>`). Needs the full image, which has a browser.
 - **Agent-friendly CLI**: `--json` everywhere, documented exit codes (`2` conflict, `3` lint errors, `4` wait timed out, `10` newer version on the server), idempotent uploads with `artifact retry`, optimistic revisions, `check` and `diff` against local folders, profiles for several servers.
 
@@ -284,6 +285,12 @@ artifact feedback toolbar-review
 artifact data append toolbar-review comments.finding-F1 --author "Claude Code" \
   --item '{"text":"Yes: version 2 starts collapsed below 600 px and the pill shows the version."}'
 artifact update toolbar-review ./toolbar-review --message "Start the toolbar collapsed on phones"
+
+# or ask one person directly (servers with USERS_FILE): a page in their inbox
+artifact config set user alice          # once per machine: turns the inbox on, alice is the default recipient
+artifact skill install --agent claude --inbox --overwrite   # adds the artifact-inbox skill
+artifact ask --file ask.json            # {title, brief, need, questions}; prints the slug to wait on
+artifact inbox send toolbar-review --need "Approve the toolbar or say what to change"
 ```
 
 More in [docs/agents.md](docs/agents.md).
@@ -299,6 +306,8 @@ More in [docs/agents.md](docs/agents.md).
 | `PREVIEWS` | on (full) / off (slim) | Server-side preview images |
 | `SEED` | on | Seed the reference collection and agent guide (`false` turns it off) |
 | `LIBS_DIR` | `libs/dist/` in the image | Browser libraries served at `/_artifact/libs/` (diagrams, code colouring) |
+| `USERS_FILE` | unset | The people agents can ask, each with an inbox; every browser picks who it is ([setup](docs/deployment.md#people-and-the-inbox)) |
+| `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, `PUSH_SUBJECT` | unset | Web Push notifications to people's devices; keys from `artifact server vapid-keys`; iPhone needs the library on the Home Screen ([setup](docs/deployment.md#notifications)) |
 
 `DATA_DIR`, `PORT`, `HOST`, `LOG_LEVEL`, `SEED_DIR` and the Compose-only settings, plus Compose file, reverse proxy and Tailscale examples, backups and upgrades: [docs/deployment.md](docs/deployment.md).
 

@@ -15,10 +15,13 @@
      updates     optional notes from the agent on this question, newest last:
                  [{ author, at, text, tone }]. Without republishing, reply live with
                  artifact data append <slug> comments.q-<id> --item '{"text":"…"}' --author "Claude Code"
+   An open question has type: "text" and an optional placeholder instead of options,
+   recommended and why; the reader types the answer.
 
    Saved data (read with: artifact feedback ref-decision-questionnaire)
      answer.<questionId>  { questionId, question, choice, choiceLabel, recommended,
                             followsRecommendation, note }
+                          { questionId, question, type: "text", text }   (open question)
      state.submitted      { at, author, answered, total, unanswered, followsRecommendations }
      comments.q-<id>      notes the agent added live (shown on the question)
    ========================================================================== */
@@ -29,7 +32,7 @@ window.QUESTIONNAIRE = {
     project: "Artifact Library",
     release: "0.4.0 shipped · planning 0.5",
     asked: "2026-10-09",
-    intro: "Version 0.4 added an optional write token, archive and purge, upload limits and an MCP server. Before I plan 0.5 I need your call on six questions. Each one carries full context and a recommended default; if you agree, one click is enough.",
+    intro: "Version 0.4 added an optional write token, archive and purge, upload limits and an MCP server. Before I plan 0.5 I need your call on six questions. Each one carries full context and a recommended default; if you agree, one click is enough. The last question is open, for anything I missed.",
   },
   questions: [
     {
@@ -226,6 +229,13 @@ window.QUESTIONNAIRE = {
           pros: ["Fine-grained sharing"], cons: ["Keys leak with forwarded links", "Library and search need two visibility levels"],
           then: "Design keys, revocation and the library view first; this is bigger than 0.5." },
       ],
+    },
+    {
+      id: "anything-else",
+      type: "text",
+      title: "Anything else I should know before planning 0.5?",
+      context: "Constraints, people to involve, or a problem these six questions miss.",
+      placeholder: "For example: a team wants to embed artifacts in their wiki",
     },
   ],
 };

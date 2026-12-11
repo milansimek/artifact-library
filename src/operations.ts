@@ -1,5 +1,11 @@
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { ArtifactError, SEND_KEYS, type Artifact, type Publication } from './shared.js';
-import { readTracking, type Client, type Tracking } from './client.js';
+import { configuration, readTracking, type Client, type Tracking } from './client.js';
+import { IMAGE_LIMITS, renderBrief } from './markdown.js';
 
 /* Operations shared by the CLI and the MCP server. */
 
@@ -203,3 +209,74 @@ export const unshareArtifact = (api: Client, slug: string) => api.request<ShareS
 
 /** --tag values: repeatable, each may hold a comma-separated list. */
 export const tagList = (values: string[] | undefined) => values === undefined ? undefined : values.flatMap(v => v.split(',')).map(v => v.trim()).filter(Boolean);
+
+/* Inbox: ask a person (a user id on the server) or put an artifact in their inbox for review. Answers arrive as the
+   artifact's saved data, so agents follow up with `artifact wait <slug>` and `artifact feedback <slug>`. */
+export interface Sender { agent: string; machine: string; project: string }
+export interface InboxReceipt { id: string; slug: string; to: string; url: string; version: number; updated: boolean }
+export interface InboxItemView {
+  id: string; kind: string; to: string; key?: string; slug: string; title: string; need: string; state: string; url: string;
+  from: Partial<Sender>; createdAt: string; updatedAt: string; version: number; expires?: string; closesAfter?: string; doneAt?: string;
+  thread: { id: string; role: string; author: string; text: string; at: string }[];
+}
+
+/** The configured user. The inbox is on for this machine exactly when one is set (artifact config set user <id>). */
+export async function inboxUser(): Promise<string> {
+  const user = (await configuration()).user;
+  if (user) return user;
+  throw new ArtifactError('INBOX_OFF', 'The inbox is off on this machine. Its owner turns it on with: artifact config set user <id>');
+}
+/** The recipient: the one given (--to), else the configured user; refused while the inbox is off, even with --to. */
+export async function recipient(given?: unknown): Promise<string> {
+  const user = await inboxUser();
+  return typeof given === 'string' && given ? given : user;
+}
+/** The coding agent running this command, from the variables it sets for the commands it runs. */
+export function detectAgent(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.CLAUDECODE) return 'claude-code';
+  if (env.OPENCODE_SESSION_ID) return 'opencode';
+  if (env.ANTIGRAVITY_AGENT) return 'Antigravity';
+  // AI_AGENT names the agent by convention (e.g. claude-code_<version>_agent, opencode).
+  return env.AI_AGENT?.split(/[_/]/)[0]?.trim() || 'agent';
+}
+/** Who is asking: the agent, this machine, and the project folder (the git repository's name, never a path). */
+export async function sender(agent?: string): Promise<Sender> {
+  let project = path.basename(process.cwd());
+  try {
+    const { stdout } = await promisify(execFile)('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { timeout: 3000 });
+    const common = stdout.trim(); // <repository>/.git, also from a worktree
+    if (common) project = path.basename(common) === '.git' ? path.basename(path.dirname(common)) : path.basename(common).replace(/\.git$/, '');
+  } catch { /* not in a git repository */ }
+  return { agent: agent || detectAgent(), machine: os.hostname(), project };
+}
+
+/** The images a brief shows (![caption](shots/a.png): paths relative to `dir`), read to travel with the message. */
+export async function briefImages(brief: unknown, dir: string): Promise<{ path: string; data: string }[]> {
+  const shown = typeof brief === 'string' ? renderBrief(brief, '').images : [];
+  if (shown.length > IMAGE_LIMITS.count) throw new ArtifactError('INVALID_INBOX', `The brief shows ${shown.length} images; a message carries at most ${IMAGE_LIMITS.count}`);
+  return Promise.all(shown.map(async name => {
+    const file = path.resolve(dir, name);
+    const data = await readFile(file).catch(() => { throw new ArtifactError('IMAGE_NOT_FOUND', `The brief shows ${name}, but ${file} cannot be read (image paths are relative to the JSON file's folder, or --dir)`); });
+    if (data.length > IMAGE_LIMITS.bytes) throw new ArtifactError('INVALID_INBOX', `${name} is larger than ${IMAGE_LIMITS.bytes / 1024 / 1024} MB`);
+    return { path: name, data: data.toString('base64') };
+  }));
+}
+export const inboxAsk = (api: Client, message: Record<string, unknown>) => api.request<InboxReceipt>('/api/v1/inbox/messages', json('POST', message));
+export const inboxSend = (api: Client, review: { to: string; slug: string; need: string; key?: string; from: Sender }) => api.request<InboxReceipt>('/api/v1/inbox/reviews', json('POST', review));
+export const inboxReply = (api: Client, id: string, text: string, from: Sender) =>
+  api.request<{ item: InboxItemView; entry: { id: string } }>(`/api/v1/inbox/items/${encodeURIComponent(id)}/thread`, json('POST', { text, from }));
+export const inboxDone = (api: Client, id: string) => api.request<InboxItemView>(`/api/v1/inbox/items/${encodeURIComponent(id)}/done`, json('POST', {}));
+export const inboxShow = (api: Client, id: string) => api.request<InboxItemView>(`/api/v1/inbox/items/${encodeURIComponent(id)}`);
+
+export function receiptText(receipt: InboxReceipt, review = false) {
+  const what = review ? `In ${receipt.to}'s inbox for review: ${receipt.slug}` : `${receipt.updated ? 'Updated the message to' : 'Sent to'} ${receipt.to}: ${receipt.slug}`;
+  return `${what}${receipt.updated ? ` (version ${receipt.version})` : ''}\n${receipt.url}\nInbox item: ${receipt.id}\nWait for the answer: artifact wait ${receipt.slug}`;
+}
+export function itemText(item: InboxItemView) {
+  const when = (iso?: string) => (iso ? iso.replace('T', ' ').slice(0, 16) : '');
+  const from = [item.from.agent, item.from.machine && `on ${item.from.machine}`, item.from.project && `in ${item.from.project}`].filter(Boolean).join(' ');
+  return [`${item.id}  ${item.kind} for ${item.to}: ${item.state}${item.expires ? ` (expires ${when(item.expires)})` : ''}`, item.title, item.url,
+    `From ${from}, version ${item.version}, updated ${when(item.updatedAt)}`, `Need: ${item.need}`,
+    ...item.thread.map(entry => `- [${entry.role} · ${entry.author} · ${when(entry.at)}] ${entry.text.replace(/\n/g, '\n  ')}`),
+    `Answers and comments: artifact feedback ${item.slug}`].join('\n');
+}

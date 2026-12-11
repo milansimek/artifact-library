@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { listFiles, localManifest, packArchive } from './archive.js';
@@ -77,4 +77,14 @@ export async function markPurged(root: string, slug: string) {
   try { state = await readJson<SeedState>(stateFile); } catch (error) { if (!missing(error)) throw error; }
   state[slug] = { purged: true, at: new Date().toISOString() };
   await atomicJson(stateFile, state);
+}
+
+/** The kit/ the seeded references carry, which is the kit this server ships; undefined without a seed (SEED=false). */
+export async function shippedKit(seedDir?: string): Promise<string | undefined> {
+  if (!seedDir) return undefined;
+  for (const slug of (await readdir(seedDir).catch(() => [] as string[])).sort()) {
+    const kit = path.join(seedDir, slug, 'files', 'kit');
+    if (await stat(path.join(kit, 'kit.js')).then(info => info.isFile(), () => false)) return kit;
+  }
+  return undefined;
 }

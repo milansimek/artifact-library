@@ -16,7 +16,8 @@ The installers pick the right binary (x64/arm64; glibc or musl on Linux), verify
 ```bash
 artifact config set server https://artifacts.example.ts.net
 artifact config set token <token>      # only if the server sets ARTIFACT_TOKEN
-artifact doctor                        # reachability, versions, API, write access
+artifact config set user alice         # turns the inbox on for this machine; alice is who artifact ask reaches by default
+artifact doctor                        # reachability, versions, API, write access, inbox on/off
 artifact config show                   # tokens are masked
 ```
 
@@ -128,11 +129,34 @@ artifact data delete release-run state.run
 
 `--file -` reads JSON from stdin. Agent writes are marked `role: "agent"`. See [saved-data.md](saved-data.md) for the conventions.
 
+## Ask a person
+
+On servers with `USERS_FILE` agents reach one person through their inbox. The answers are the page's saved data, so the follow-up is the usual `artifact wait <slug>`.
+
+The inbox is off on a machine until it opts in with `artifact config set user <id>` (a user id on the server, the default recipient). Without a user every `artifact ask` and `artifact inbox …` command fails with `INBOX_OFF`, even with `--to`, and `artifact mcp` lists no inbox tools; `artifact doctor` shows `Inbox: off (no user set)`. `artifact config unset user` turns it off again. To opt a machine in, also give its agents the inbox skill:
+
+```bash
+artifact config set user alice
+artifact skill install --agent claude --inbox --overwrite   # artifact-publishing plus artifact-inbox beside it
+```
+
+```bash
+artifact ask --file ask.json [--to alice]            # a page with your questions in their inbox; prints its slug
+artifact ask --file - --dir ./shots < ask.json       # JSON on stdin: --dir is where the brief's images are
+artifact inbox send q3-review --need "Approve the plan or say what to change" [--to alice] [--key plan]
+artifact inbox show msg-k2m7q4x9a3bd                 # state, what it needs, the thread
+artifact inbox reply msg-k2m7q4x9a3bd "Updated the numbers in version 2"
+artifact inbox done msg-k2m7q4x9a3bd
+```
+
+`ask.json` is `{title, brief, need, questions, attach?, key?, expires?, closesAfter?, kind?}`: `brief` is Markdown with tables, code, ```` ```mermaid ```` diagrams, ```` ```chart ```` blocks (an ECharts option as JSON) and images (`![caption](shots/a.png)`; the CLI sends the files it names, relative to the JSON file's folder or `--dir`; PNG, JPEG, WebP or GIF, at most 20, 5 MB each; see [api.md](api.md#inbox)), `questions` is the kit's questions block spec, `attach` a list of slugs to link, `key` updates the person's open item (same page, a new version, answers kept) instead of adding another, `kind: "info"` sends a message without questions. The recipient is `--to`, else the file's `to`, else the configured user; neither `--to` nor `to` works while the inbox is off. The CLI adds who is asking: the coding agent (from `CLAUDECODE`, `OPENCODE_SESSION_ID`, `ANTIGRAVITY_AGENT` or else `AI_AGENT`; `--agent <name>` overrides), the host name and the repository's folder name. See [api.md](api.md#inbox) for states and privacy.
+
 ## Agents
 
 ```bash
 artifact skill install --agent claude            # also: opencode, codex, or "claude,codex"
 artifact skill install --path ./my-skills/artifact-publishing --overwrite
+artifact skill install --agent claude --inbox    # also the artifact-inbox skill, in the sibling folder artifact-inbox
 artifact mcp                                     # MCP server on stdio
 ```
 
@@ -145,6 +169,12 @@ artifact server init --directory ./artifact-server --port 3010 --public-url http
 ```
 
 Checks Docker Compose and the port, detects Tailscale, and writes `compose.yaml` and `.env` without overwriting anything. See [deployment.md](deployment.md).
+
+```bash
+artifact server vapid-keys
+```
+
+Prints a new Web Push key pair as `PUSH_VAPID_PUBLIC_KEY=…` and `PUSH_VAPID_PRIVATE_KEY=…` lines for the server's `.env` (`--json`: `{publicKey, privateKey}`). See [Notifications](deployment.md#notifications).
 
 ## Exit codes
 

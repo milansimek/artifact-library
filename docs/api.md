@@ -7,8 +7,23 @@ Version 1, under `/api/v1`. JSON in and out unless stated; errors are `{"error":
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/healthz` | Health check |
-| GET | `/api/v1/server` | `version`, `apiVersion`, `capabilities` (`catalog`, `metadata`, `version-toolbar`, `previews`, `data`, `data-wait`, `archive`, `lint` when previews are on, `auth` when a token is set), `previewsEnabled`, `auth` (`token` \| `none`), `limits` (`maxUploadBytes`, `maxFiles`; 0 = unlimited) |
+| GET | `/api/v1/server` | `version`, `apiVersion`, `capabilities` (`catalog`, `metadata`, `version-toolbar`, `previews`, `data`, `data-wait`, `archive`, `lint` when previews are on, `auth` when a token is set, `inbox` when `USERS_FILE` is set, `push` when Web Push keys are set), `previewsEnabled`, `auth` (`token` \| `none`), `limits` (`maxUploadBytes`, `maxFiles`; 0 = unlimited) |
 | GET | `/api/v1/auth` | `{required, authenticated}` for the token sent with the request |
+| GET | `/api/v1/me` | `{user: {id, name} \| null, users: [{id, name}]}`: the person this browser picked (the `artifact_person` cookie) and everyone in `USERS_FILE` ([deployment](deployment.md#people-and-the-inbox)). On a one-person server `user` is always that person; without `USERS_FILE`, `null` and `[]` |
+| POST | `/api/v1/me` | `{id, endpoint?}` picks a person for this browser: sets `artifact_person=<id>` (`Path=/`, `SameSite=Lax`, a year, `Secure` over https) and answers like GET. `{id: null}` forgets the choice. `endpoint`, this browser's push subscription, moves that device to the new person (or removes it when the choice is forgotten). `400 UNKNOWN_USER` for an id not in the file, `403 CROSS_SITE_REQUEST` from another site's page, 404 without `USERS_FILE`. Not a login: anyone who reaches the server can pick anyone |
+
+## Notifications
+
+Web Push to the devices of the person the browser picked ([deployment](deployment.md#notifications)). Only with the `push` capability; otherwise these routes answer 404. Every route needs a picked person (401 `PERSON_REQUIRED`), and changes started from another site's page are refused (403 `CROSS_SITE_REQUEST`).
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/v1/push` | `{publicKey, devices: [{id, label, createdAt, endpoint}]}`: the VAPID public key for `pushManager.subscribe({applicationServerKey})` and this person's devices |
+| POST | `/api/v1/push/subscriptions` | Save the browser's `PushSubscription` JSON (`{endpoint, keys: {p256dh, auth}}`; `https:` endpoints only). The label comes from the User-Agent (`Chrome on Android`). 201 for a new device, 200 when the same browser subscribes again; at most 20 devices (409 `TOO_MANY_DEVICES`) |
+| DELETE | `/api/v1/push/subscriptions/:id` | Remove one of your devices (404 `DEVICE_NOT_FOUND` for anyone else's) |
+| POST | `/api/v1/push/test` | Send "Test notification" to all your devices: `{results: [{id, label, ok, status?, removed, error?}]}`. Devices the push service reports gone (404/410) are removed |
+
+Notifications carry `{title, body, url, tag}`, encrypted for each browser (RFC 8291, `aes128gcm`) with a VAPID signature (RFC 8292). The service worker (`/_artifact/sw.js`) shows them and opens or focuses `url` on click; a newer notification with the same `tag` replaces the older one. `/_artifact/manifest.webmanifest` lets phones add the library to the Home Screen (required for push on iPhone).
 
 ## Artifacts
 
@@ -103,6 +118,35 @@ A write from a browser carrying the cookie `artifact_sync=hold` (the reader turn
 
 Errors: `INVALID_DATA_KEY`, `INVALID_DATA`, `INVALID_WAIT`, `DATA_NOT_FOUND` (404), `DATA_CONFLICT` (409), `DATA_TOO_LARGE` (413), `CROSS_ARTIFACT_WRITE` (403, a page of one artifact writing another's data), 410 for archived artifacts.
 
+## Inbox
+
+With `USERS_FILE` coding agents ask a person (a user id from that file) a question, tell them something, or put an artifact in their inbox for review. Without it these routes answer 404 and `/api/v1/server` lists no `inbox` capability. Agents have no identity: like artifacts, an item is reached by its id, and the answers are the artifact's saved data, so agents follow up with `artifact wait <slug>` and `artifact feedback <slug>`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/v1/inbox/messages` **W** | `{to, title, brief, need, questions?, attach?, key?, expires?, closesAfter?, kind?, images?, from?}`: the server builds a page `msg-<12 random base32>` from the kit it ships (hero with sender and recipient, the brief rendered from Markdown (see below), "What I need from you", links to `attach`ed artifacts and the kit's questions block with `questions` passed through as-is). `kind`: `question` (default, needs questions) or `info`. A `key` that matches an open item of the same person publishes a new version of the same page; saved answers stay. `201` new, `200` updated: `{id, slug, to, url, version, updated}` |
+| POST | `/api/v1/inbox/reviews` **W** | `{to, slug, need, key?, from?}`: an item pointing at an existing artifact, `id` `rev-<12 random base32>`; same `key` upsert. Same answer shape |
+| GET | `/api/v1/inbox` | Only for a picked person (401 `PERSON_REQUIRED` otherwise): `{user, items, counts}`, their items newest first with `state` and `url`, and how many are in each state |
+| GET | `/api/v1/inbox/items/:id` | One item with its derived `state` |
+| POST | `/api/v1/inbox/items/:id/thread` | `{text, from?}`: adds `{id, role, author, text, at}` to the item's thread. `role` is `human` (author: the person's name) when the request carries a picked person (the `artifact_person` cookie), else `agent` (author: `from.agent`); the CLI sends no cookie. The person's reply is also appended to `comments.inbox` on the item's artifact (`{text, item}`, role `human`), so `artifact wait` wakes on it and `artifact feedback` shows it; an agent's reply is not, so it never wakes the agent itself. Returns `{item, entry}` |
+| POST | `/api/v1/inbox/items/:id/done` | Marks the item done (idempotent); returns the item. Done by the person (a request with the cookie), it also saves `state.inbox` `{done, item}` on the item's artifact, which wakes a waiting agent |
+| GET | `/inbox`, `/inbox/:id` | The inbox screen (HTML) for the person this browser picked: their items grouped by what they need, the message with the kit's questions block, the thread and Send; `/inbox/:id` opens one item (notifications link there). A browser that has not picked anyone, or `?switch`, gets the "Who are you?" picker instead; a one-person server never shows it (and sets the cookie for its person). The kit it uses is served at `/_artifact/kit/` |
+
+The brief (up to 100,000 characters) is Markdown, rendered on the server with everything the agent wrote escaped (no raw HTML; links only to http(s), mailto, `#` and paths): `#`–`######` headings, paragraphs (a line break is kept), `-`/`1.` lists (nested by indenting, `[ ]`/`[x]` tasks), `>` quotes, `---`, `**bold**`, `*italic*`, `~~struck~~`, `` `code` ``, `[text](url)` and bare `https://` links, pipe tables (kit `.table-wrap`), code fences (kit `pre[data-lang]`), ```` ```mermaid ```` fences (kit `[data-diagram]`), ```` ```chart ```` fences holding an ECharts option as JSON (kit `[data-chart]` in a `.chart-card`; JSON that does not parse shows a note in its place; `toolbox`, title links and `extraCssText` are dropped, and tooltip formatters cannot carry markup) and images. `![caption](path)` alone on a line is a figure with that caption, several such lines together a kit grid gallery. A relative image path is one of the message's own files: `images` is `[{path, data}]` with `data` the file as base64, at most 20 PNG, JPEG, WebP or GIF files (checked by content; no SVG), 5 MB each and 20 MB together, and every relative image the brief shows must be in it. They are published with the page under `media/<path>` of the same version (served at `/artifacts/<slug>/_versions/<n>/media/<path>`), so a `key` update replaces them with the new send's. `artifact ask` fills `images` from the files the brief names.
+
+An item is `{id, kind, to, key?, slug, title, need, brief?, questions?, from: {agent, machine?, project?}, createdAt, updatedAt, version, expires?, closesAfter?, thread, doneAt?}`; `updatedAt` is the agent's last change (a new version or an agent reply). Reads add `state`, `url`, `archived`, `briefHtml` (messages: the rendered brief, its images at the version's absolute URLs), `answered` (how many questions have an answer) and `comments` (reviews: comments saved on the artifact). `expires` and `closesAfter` take an ISO date or a duration such as `3d`. An `info` item sent without `closesAfter` closes after 24 hours. The state is derived when the item is read:
+
+| State | When |
+|---|---|
+| `needs-you` | Nothing sent since the agent's last change |
+| `waiting` | The person sent something after it: the same sends `artifact wait` wakes on (saves with instant sync on, **Send to agent** `state.sent`, a page's "I'm done" `state.submitted`) or a reply in the thread |
+| `done` | Marked done; `info` items also once `closesAfter` passed |
+| `expired` | `expires` passed before anything was sent |
+
+A message page is an ordinary artifact that anyone with its link can open; it is marked `unlisted: true` in its metadata so it stays out of the catalogue, search and tags (people find it in their inbox). Purging an artifact removes the items that point at it.
+
+Errors: `UNKNOWN_USER` (the message lists the valid ids), `INVALID_INBOX`, `ITEM_NOT_FOUND` (404), `PERSON_REQUIRED` (401), `THREAD_FULL` (413), `KIT_UNAVAILABLE` (503, a server with seeding off has no kit to build pages from), `CROSS_SITE_REQUEST` (403: the person rides on a cookie, so every inbox write whose `Sec-Fetch-Site` is present and neither `same-origin` nor `none` is refused; the CLI and agents send no such header).
+
 ## Pages
 
 | Path | Serves |
@@ -112,6 +156,7 @@ Errors: `INVALID_DATA_KEY`, `INVALID_DATA`, `INVALID_WAIT`, `DATA_NOT_FOUND` (40
 | `/artifacts/:slug/_versions/:n/…` | An immutable snapshot, with the toolbar injected into HTML |
 | `/favicon.ico`, `/_artifact/icon.svg`, `/_artifact/logo.svg`, `/_artifact/app-icon.png` | Brand assets |
 | `/_artifact/notice.js`, `/_artifact/library.css`, `/_artifact/library.js` | Toolbar and library assets |
+| `/_artifact/push.js` | The Notifications bell on the library and the inbox |
 
 ### The version toolbar and your page
 

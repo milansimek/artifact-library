@@ -21,6 +21,8 @@ export interface PublishOptions {
   /** Keep the artifact's updatedAt (seeding: new reference content shipped with the server is not an update by
    *  anyone, so it must not move the artifact to the top of the library). A new artifact still gets the time now. */
   keepUpdatedAt?: boolean;
+  /** Keep a new artifact out of the catalogue (inbox message pages); later versions keep it. */
+  unlisted?: boolean;
   operationKey: string;
 }
 interface Operation { fingerprint: string; result: Publication | Artifact }
@@ -207,7 +209,7 @@ export class Storage {
           const version: Version = { version: number, createdAt: now, entry, notice, message: options.message, digest: contentDigest, files, title, description, publicationRevision };
           await atomicJson(path.join(stage, 'version.json'), version);
           await syncDirectory(path.join(this.root, 'staging'));
-          const artifact: Artifact = { slug: slug!, title, description, tags: options.tags ?? current?.tags ?? [], ...(current?.share ? { share: current.share } : {}), createdAt: current?.createdAt ?? now, updatedAt: options.keepUpdatedAt && current ? current.updatedAt : now, latestVersion: number, revision: publicationRevision };
+          const artifact: Artifact = { slug: slug!, title, description, tags: options.tags ?? current?.tags ?? [], ...(current?.share ? { share: current.share } : {}), ...((current ? current.unlisted : options.unlisted) ? { unlisted: true as const } : {}), createdAt: current?.createdAt ?? now, updatedAt: options.keepUpdatedAt && current ? current.updatedAt : now, latestVersion: number, revision: publicationRevision };
           const result: Publication = { slug: slug!, version: number, revision: artifact.revision, unchanged: false, ...this.urls(slug!, number) };
           const transaction: Transaction = { artifact, version: number, stage: stageId, operationId, operation: { fingerprint, result } };
           await atomicJson(path.join(this.artifactDir(slug!), 'pending.json'), transaction);

@@ -10,7 +10,7 @@
 
    Key conventions (agents rely on these):
      comments.<anchor>   { items: [{ id, author, role, createdAt, text, resolved? }] }
-     answer.<question>   { choice, note }            one per question
+     answer.<question>   { choice, note } or { type: "text", text }   one per question
      review.<item>       { verdict: approved|changes|question, note }
      annotations.<image> { image, items: [{ text, shape: box|pin, x, y, w, h, n, replyTo? }] }   marks on a screenshot
      state.<name>        anything the page or the agent keeps live
@@ -23,8 +23,9 @@
      Kit.data.list(prefix) · append(key, item) · updateItem(key, id, changes) · removeItem(key, id)
      Kit.data.watch(prefix, callback, {interval}) → stop()   polls for changes
      Kit.data.mode → "server" | "local" (opened from disk or another host)
+     Kit.data.for(slug) → the same methods on another artifact's data on this server
      Kit.comments(element, {key, title, placeholder, compact})
-     Kit.questions(element, spec)   decisions with options; also [data-questions] (see "Questions" below)
+     Kit.questions(element, spec)   decisions with options and open questions; also [data-questions] (see "Questions" below)
      Kit.steps(element, spec)       a shared checklist (runbook, to-dos); also [data-steps] (see "Steps" below)
      Kit.annotations                readers mark issues on screenshots in the viewer and on img[data-annotate]
                                     → annotations.<image> (see "Image annotations" below)
@@ -40,9 +41,6 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   };
   const match = /^\/artifacts\/([a-z0-9]+(?:-[a-z0-9]+)*)\//.exec(location.pathname);
-  const slug = match ? match[1] : null;
-  const base = slug ? `/api/v1/artifacts/${slug}/data` : null;
-  const localKey = "kit-data:" + (slug || location.pathname);
   const now = () => new Date().toISOString();
   const rid = () => Math.random().toString(16).slice(2, 14);
 
@@ -65,98 +63,121 @@
     finally { pending--; emit(); }
   }
 
-  /* ---------- Transport: server API, or a localStorage mirror with the same shapes ---------- */
-  async function http(method, path, body) {
-    const res = await fetch(base + path, { method, cache: "no-store", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) { const err = new Error((json.error && json.error.message) || "HTTP " + res.status); err.code = json.error && json.error.code; err.status = res.status; throw err; }
-    return json;
-  }
-  const local = {
-    all() { return ls.get(localKey) || {}; },
-    save(all) { if (!ls.set(localKey, all)) throw new Error("browser storage is unavailable"); },
-    write(key, value, extra = {}) {
-      const all = this.all(), cur = all[key];
-      if (extra.expectedRevision != null && (cur ? cur.revision : 0) !== extra.expectedRevision) { const e = new Error("Changed elsewhere"); e.code = "DATA_CONFLICT"; e.status = 409; throw e; }
-      const doc = { key, value, revision: (cur ? cur.revision : 0) + 1, createdAt: cur ? cur.createdAt : now(), updatedAt: now(), author: Data.author(), role: "human" };
-      all[key] = doc; this.save(all); return doc;
-    },
-  };
-  const ready = (async () => {
-    if (!base || location.protocol === "file:") return "local";
-    try { const r = await fetch(base + "?prefix=__probe", { cache: "no-store" }); return r.ok ? "server" : "local"; }
-    catch (e) { return "local"; }
-  })().then((m) => { mode = m; Data.mode = m; emit(); return m; });
+  /* ---------- Transport: one store per artifact (the page's own, or Kit.data.for(slug)); the server API,
+     or a localStorage mirror with the same shapes ---------- */
+  const stores = new Map();
+  function store(slug) {
+    if (stores.has(slug)) return stores.get(slug);
+    const base = slug ? `/api/v1/artifacts/${slug}/data` : null;
+    const localKey = "kit-data:" + (slug || location.pathname);
+    async function http(method, path, body) {
+      const res = await fetch(base + path, { method, cache: "no-store", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) { const err = new Error((json.error && json.error.message) || "HTTP " + res.status); err.code = json.error && json.error.code; err.status = res.status; throw err; }
+      return json;
+    }
+    const local = {
+      all() { return ls.get(localKey) || {}; },
+      save(all) { if (!ls.set(localKey, all)) throw new Error("browser storage is unavailable"); },
+      write(key, value, extra = {}) {
+        const all = this.all(), cur = all[key];
+        if (extra.expectedRevision != null && (cur ? cur.revision : 0) !== extra.expectedRevision) { const e = new Error("Changed elsewhere"); e.code = "DATA_CONFLICT"; e.status = 409; throw e; }
+        const doc = { key, value, revision: (cur ? cur.revision : 0) + 1, createdAt: cur ? cur.createdAt : now(), updatedAt: now(), author: Data.author(), role: "human" };
+        all[key] = doc; this.save(all); return doc;
+      },
+    };
+    const ready = (async () => {
+      if (!base || location.protocol === "file:") return "local";
+      try { const r = await fetch(base + "?prefix=__probe", { cache: "no-store" }); return r.ok ? "server" : "local"; }
+      catch (e) { return "local"; }
+    })().then((m) => { S.mode = m; return m; });
 
-  const Data = {
-    slug, mode, ready,
-    onStatus(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    async list(prefix = "") {
-      if ((await ready) === "server") return (await http("GET", prefix ? "?prefix=" + encodeURIComponent(prefix) : "")).documents;
-      return Object.values(local.all()).filter((d) => d.key.startsWith(prefix)).sort((a, b) => (a.key < b.key ? -1 : 1));
-    },
-    async get(key) {
-      // Listing by prefix answers "not saved yet" without a 404 in the console.
-      if ((await ready) === "server") return (await http("GET", "?prefix=" + encodeURIComponent(key))).documents.find((d) => d.key === key) || null;
-      return local.all()[key] || null;
-    },
-    /* Read-modify-write with retry: update(key, value => next). Safe when several people save the same document. */
-    async update(key, fn, attempts = 4) {
-      for (let i = 0; ; i++) {
-        const cur = await Data.get(key);
-        const next = await fn(cur ? structuredClone(cur.value) : undefined, cur);
-        try { return await Data.set(key, next, { expectedRevision: cur ? cur.revision : 0 }); }
-        catch (e) { if (e.code !== "DATA_CONFLICT" || i >= attempts - 1) throw e; lastError = null; }
-      }
-    },
-    async set(key, value, opts = {}) {
-      return track((async () => {
-        if ((await ready) === "server") return http("PUT", "/" + encodeURIComponent(key), { value, author: Data.author(), expectedRevision: opts.expectedRevision });
-        return local.write(key, value, opts);
-      })());
-    },
-    async remove(key) {
-      return track((async () => {
-        if ((await ready) === "server") return http("DELETE", "/" + encodeURIComponent(key));
-        const all = local.all(); delete all[key]; local.save(all); return { key, deleted: true };
-      })());
-    },
-    async append(key, item) {
-      return track((async () => {
-        if ((await ready) === "server") return http("POST", "/" + encodeURIComponent(key) + "/items", { item, author: Data.author() });
-        const cur = local.all()[key], value = cur && cur.value && typeof cur.value === "object" ? cur.value : {};
-        const added = { ...item, id: rid(), author: Data.author(), role: "human", createdAt: now() };
-        return { document: local.write(key, { ...value, items: [...(value.items || []), added] }), item: added };
-      })());
-    },
-    async updateItem(key, id, changes) {
-      return track((async () => {
-        if ((await ready) === "server") return http("PATCH", "/" + encodeURIComponent(key) + "/items/" + encodeURIComponent(id), { changes, author: Data.author() });
-        const cur = local.all()[key]; if (!cur) throw new Error("Not found");
-        const items = cur.value.items.map((i) => (i.id === id ? { ...i, ...changes, updatedAt: now() } : i));
-        return { document: local.write(key, { ...cur.value, items }), item: items.find((i) => i.id === id) };
-      })());
-    },
-    /* Poll a prefix; callback(documents) runs on start and whenever anything changes. */
-    watch(prefix, callback, opts = {}) {
-      let stopped = false, sig = null, timer = null;
-      const interval = opts.interval || 8000;
-      const tick = async () => {
-        if (stopped) return;
-        if (!document.hidden) {
-          try {
-            const docs = await Data.list(prefix);
-            const s = docs.map((d) => d.key + ":" + d.revision).join("|");
-            if (s !== sig) { sig = s; callback(docs); }
-          } catch (e) { /* keep polling */ }
+    const S = {
+      slug, mode: "local", ready,
+      async list(prefix = "") {
+        if ((await ready) === "server") return (await http("GET", prefix ? "?prefix=" + encodeURIComponent(prefix) : "")).documents;
+        return Object.values(local.all()).filter((d) => d.key.startsWith(prefix)).sort((a, b) => (a.key < b.key ? -1 : 1));
+      },
+      async get(key) {
+        // Listing by prefix answers "not saved yet" without a 404 in the console.
+        if ((await ready) === "server") return (await http("GET", "?prefix=" + encodeURIComponent(key))).documents.find((d) => d.key === key) || null;
+        return local.all()[key] || null;
+      },
+      /* Read-modify-write with retry: update(key, value => next). Safe when several people save the same document. */
+      async update(key, fn, attempts = 4) {
+        for (let i = 0; ; i++) {
+          const cur = await S.get(key);
+          const next = await fn(cur ? structuredClone(cur.value) : undefined, cur);
+          try { return await S.set(key, next, { expectedRevision: cur ? cur.revision : 0 }); }
+          catch (e) { if (e.code !== "DATA_CONFLICT" || i >= attempts - 1) throw e; lastError = null; }
         }
-        timer = setTimeout(tick, interval);
-      };
-      tick();
-      const onVis = () => { if (!document.hidden) { clearTimeout(timer); tick(); } };
-      document.addEventListener("visibilitychange", onVis);
-      return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", onVis); };
-    },
+      },
+      async set(key, value, opts = {}) {
+        return track((async () => {
+          if ((await ready) === "server") return http("PUT", "/" + encodeURIComponent(key), { value, author: Data.author(), expectedRevision: opts.expectedRevision });
+          return local.write(key, value, opts);
+        })());
+      },
+      async remove(key) {
+        return track((async () => {
+          if ((await ready) === "server") return http("DELETE", "/" + encodeURIComponent(key));
+          const all = local.all(); delete all[key]; local.save(all); return { key, deleted: true };
+        })());
+      },
+      async append(key, item) {
+        return track((async () => {
+          if ((await ready) === "server") return http("POST", "/" + encodeURIComponent(key) + "/items", { item, author: Data.author() });
+          const cur = local.all()[key], value = cur && cur.value && typeof cur.value === "object" ? cur.value : {};
+          const added = { ...item, id: rid(), author: Data.author(), role: "human", createdAt: now() };
+          return { document: local.write(key, { ...value, items: [...(value.items || []), added] }), item: added };
+        })());
+      },
+      async updateItem(key, id, changes) {
+        return track((async () => {
+          if ((await ready) === "server") return http("PATCH", "/" + encodeURIComponent(key) + "/items/" + encodeURIComponent(id), { changes, author: Data.author() });
+          const cur = local.all()[key]; if (!cur) throw new Error("Not found");
+          const items = cur.value.items.map((i) => (i.id === id ? { ...i, ...changes, updatedAt: now() } : i));
+          return { document: local.write(key, { ...cur.value, items }), item: items.find((i) => i.id === id) };
+        })());
+      },
+      /* Remove one item and its replies (replyTo: id); resolves to {document, removed}. */
+      async removeItem(key, id) {
+        return track((async () => {
+          if ((await ready) === "server") return http("DELETE", "/" + encodeURIComponent(key) + "/items/" + encodeURIComponent(id) + (Data.author() ? "?author=" + encodeURIComponent(Data.author()) : ""));
+          const cur = local.all()[key]; if (!cur) throw new Error("Not found");
+          const removed = cur.value.items.filter((i) => i.id === id || i.replyTo === id).map((i) => i.id);
+          return { document: local.write(key, { ...cur.value, items: cur.value.items.filter((i) => !removed.includes(i.id)) }), removed };
+        })());
+      },
+      /* Poll a prefix; callback(documents) runs on start and whenever anything changes. */
+      watch(prefix, callback, opts = {}) {
+        let stopped = false, sig = null, timer = null;
+        const interval = opts.interval || 8000;
+        const tick = async () => {
+          if (stopped) return;
+          if (!document.hidden) {
+            try {
+              const docs = await S.list(prefix);
+              const s = docs.map((d) => d.key + ":" + d.revision).join("|");
+              if (s !== sig && !stopped) { sig = s; callback(docs); }
+            } catch (e) { /* keep polling */ }
+          }
+          if (!stopped) timer = setTimeout(tick, interval);
+        };
+        tick();
+        const onVis = () => { if (!document.hidden) { clearTimeout(timer); tick(); } };
+        document.addEventListener("visibilitychange", onVis);
+        return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", onVis); };
+      },
+    };
+    stores.set(slug, S);
+    return S;
+  }
+
+  const Data = Object.assign(store(match ? match[1] : null), {
+    /* Another artifact's saved data on this server, with the same methods (the server's inbox screen uses it). */
+    for: store,
+    onStatus(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     author() { return ls.get("kit-author") || ""; },
     /* Stable per-reader key suffix for one-document-per-person data, e.g. "answer.pick." + personKey(). */
     personKey() {
@@ -186,17 +207,9 @@
         const input = dlg.querySelector("input"); input.focus(); input.select();
       });
     },
-    /* Remove one item and its replies (replyTo: id); resolves to {document, removed}. */
-    async removeItem(key, id) {
-      return track((async () => {
-        if ((await ready) === "server") return http("DELETE", "/" + encodeURIComponent(key) + "/items/" + encodeURIComponent(id) + (Data.author() ? "?author=" + encodeURIComponent(Data.author()) : ""));
-        const cur = local.all()[key]; if (!cur) throw new Error("Not found");
-        const removed = cur.value.items.filter((i) => i.id === id || i.replyTo === id).map((i) => i.id);
-        return { document: local.write(key, { ...cur.value, items: cur.value.items.filter((i) => !removed.includes(i.id)) }), removed };
-      })());
-    },
     async ensureAuthor() { if (!Data.author() && !ls.get("kit-author-skipped")) await Data.askAuthor(); return Data.author(); },
-  };
+  });
+  Data.ready.then((m) => { mode = m; emit(); });
   Kit.data = Data;
 
   function paintAuthor() {
@@ -272,20 +285,25 @@
 
   /* ---------- Questions ([data-questions]) ----------
      Several decisions on one page: option cards with trade-offs and a recommended default, a note per
-     question, "accept all recommended", a jump list, a summary and "I'm done". Spec (JSON in the attribute,
+     question, "accept all recommended", a jump list, a summary and "I'm done". An open question
+     ({ id, title, type: "text", placeholder }, plus context/details/evidence) has no options: the reader types
+     an answer, saved as they type; clearing it removes the answer. Spec (JSON in the attribute,
      data-questions-src="PLAN.questions", or Kit.questions(el, spec)); an array is taken as the questions:
        { questions: [{ id, title, context, evidence, recommended, why, updates: [{ text, author, at, tone }],
                        options: [{ id, label, summary, pros:[], cons:[], effort: "S"|"M"|"L", then,
                                    image: "shots/a.webp" | {src, w, h, alt}, code, lang, html, sketch }] }],
-         heading: 2 | 3, nav, toolbar, summary: true | false | "#selector", finish, sketches: {name: "<svg…>"}, agent: "Claude",
-         labels: { recommended, keep, changed, open, then, why, acceptAll, done } }
+         heading: 2 | 3, nav, toolbar, summary: true | false | "#selector", finish, sketches: {name: "<svg…>"}, agent: "Claude", slug,
+         labels: { recommended, keep, changed, answered, open, then, why, acceptAll, done } }
      Notes from the agent on a question: `updates` in the spec (written when the page is republished), and live
      without republishing: artifact data append <slug> comments.q-<id> --item '{"text":"…"}' --author "Claude Code"
      Both show under the question's context, newest last.
      Saves (the format agents read):
        answer.<id>      { questionId, question, choice, choiceLabel, recommended, recommendedLabel, followsRecommendation, note }
-       state.submitted  { at, author, answered, total, unanswered: [ids], followsRecommendations }   ("I'm done")
-     Returns { acceptAll(), finish(), answers(), el } and fires kit:answers ({answered, total, answers, submitted}) on el. */
+                        { questionId, question, type: "text", text }   (open questions)
+       state.submitted  { at, author, answered, total, unanswered: [ids], followsRecommendations }   ("I'm done";
+                        followsRecommendations counts choice questions only)
+     slug: save to that artifact's data instead of the page's (Kit.data.for).
+     Returns { acceptAll(), finish(), answers(), stop(), el } and fires kit:answers ({answered, total, answers, submitted}) on el. */
   const pad2 = (n) => String(n).padStart(2, "0");
   const qx = (s) => esc(s == null ? "" : s);
   const qInline = (s) => {
@@ -351,15 +369,21 @@
   }
   function questions(el, spec) {
     spec = Array.isArray(spec) ? { questions: spec } : spec || {};
-    const list = (spec.questions || []).filter((q) => q && q.id && Array.isArray(q.options) && q.options.length);
-    const L = { recommended: "Recommended", keep: "Default", changed: "Your choice", open: "Not answered", then: "What happens",
+    const D = spec.slug ? Data.for(spec.slug) : Data, watching = [];
+    const isText = (q) => q.type === "text";
+    const list = (spec.questions || []).filter((q) => q && q.id && (isText(q) || (Array.isArray(q.options) && q.options.length)));
+    const L = { recommended: "Recommended", keep: "Default", changed: "Your choice", answered: "Answered", open: "Not answered", then: "What happens",
       why: "Why the default", acceptAll: "Accept all recommended", done: "I’m done", ...(spec.labels || {}) };
     const H = spec.heading === 2 ? "h2" : "h3", total = list.length;
     const byId = Object.fromEntries(list.map((q) => [q.id, q]));
     const optOf = (q, id) => q.options.find((o) => o.id === id);
     const answers = {}; let submitted = null, confirmFinish = false;
-    const choiceOf = (q) => answers[q.id] && answers[q.id].value && answers[q.id].value.choice;
-    const nav = spec.nav !== false && total >= 4, finishOn = spec.finish !== false, toolbar = spec.toolbar !== false && list.some((q) => q.recommended);
+    const choiceOf = (q) => !isText(q) && answers[q.id] && answers[q.id].value && answers[q.id].value.choice;
+    // "open" | "default" (follows the recommendation) | "custom" (another option) | "answered" (open question with text)
+    const stateIn = (q, v) => isText(q) ? (v && v.text ? "answered" : "open") : !(v && v.choice) ? "open" : q.recommended && v.choice === q.recommended ? "default" : "custom";
+    const stateLabel = { open: L.open, default: L.keep, custom: L.changed, answered: L.answered };
+    const done = (q) => stateIn(q, answers[q.id] && answers[q.id].value) !== "open";
+    const nav = spec.nav !== false && total >= 4, finishOn = spec.finish !== false, toolbar = spec.toolbar !== false && list.some((q) => !isText(q) && q.recommended);
     const sumHost = spec.summary === false ? null : typeof spec.summary === "string" ? document.querySelector(spec.summary) : el;
     el.classList.add("kit-questions"); el.dataset.wired = "1";
     if (!total) { el.innerHTML = '<p class="muted">No questions.</p>'; return {}; }
@@ -375,13 +399,20 @@
       return "";
     };
     const card = (q, qi) => {
-      const pics = q.options.map((o) => visual(q, o)), anyPic = pics.some(Boolean), anyThen = q.options.some((o) => o.then);
       const next = qi + 1 < total ? `#q-${qx(list[qi + 1].id)}` : sumHost ? "#q-summary" : "";
       const ctxHtml = (q.context ? qContextHtml(q.context) : "") + (q.details ? qDetailsHtml(q.details) : "") + (q.contextHtml ? `<div class="kit-q-context">${String(q.contextHtml)}</div>` : "");
-      return `<section class="kit-q" id="q-${qx(q.id)}" data-q="${qx(q.id)}" aria-labelledby="qt-${qx(q.id)}">
+      const meta = `<div class="kit-q-meta"><span class="who" aria-live="polite"></span><span class="spacer"></span><button class="btn ghost" type="button" data-clear hidden>Clear answer</button>${next ? `<a class="btn ghost" href="${next}">${qi + 1 < total ? "Next question" : "Review answers"} ↓</a>` : ""}</div>`;
+      const head = `<section class="kit-q" id="q-${qx(q.id)}" data-q="${qx(q.id)}" aria-labelledby="qt-${qx(q.id)}">
         <header class="kit-q-head"><span class="kit-q-num">${pad2(qi + 1)}</span>
           <div><${H} id="qt-${qx(q.id)}">${qx(q.title)}</${H}>${ctxHtml}${qEvidenceHtml(q.evidence)}<div class="kit-q-updates" aria-live="polite"></div></div>
-          <span class="kit-q-state" data-state="open">${qx(L.open)}</span></header>
+          <span class="kit-q-state" data-state="open">${qx(L.open)}</span></header>`;
+      if (isText(q)) return `${head}
+        <div class="kit-q-foot">
+          <label class="kit-q-note kit-q-answer"><span>Your answer</span><textarea rows="4" placeholder="${qx(q.placeholder || "Type your answer…")}"></textarea></label>
+          ${meta}
+        </div></section>`;
+      const pics = q.options.map((o) => visual(q, o)), anyPic = pics.some(Boolean), anyThen = q.options.some((o) => o.then);
+      return `${head}
         <div class="kit-q-opts n${q.options.length}" role="radiogroup" aria-labelledby="qt-${qx(q.id)}">${q.options.map((o, oi) => `
           <button type="button" class="kit-q-opt" role="radio" aria-checked="false" tabindex="${oi === 0 ? 0 : -1}" data-opt="${qx(o.id)}">
             ${anyPic ? `<span class="kit-q-visual">${pics[oi]}</span>` : ""}
@@ -397,7 +428,7 @@
         <div class="kit-q-foot">
           ${anyThen ? `<div class="kit-q-then"><b>${qx(L.then)}</b><span></span></div>` : ""}
           <label class="kit-q-note"><span>Note for the agent <em>optional</em></span><textarea rows="2" placeholder="Anything the agent should know about this choice…"></textarea></label>
-          <div class="kit-q-meta"><span class="who" aria-live="polite"></span><span class="spacer"></span><button class="btn ghost" type="button" data-clear hidden>Clear answer</button>${next ? `<a class="btn ghost" href="${next}">${qi + 1 < total ? "Next question" : "Review answers"} ↓</a>` : ""}</div>
+          ${meta}
         </div></section>`;
     };
     el.innerHTML = (toolbar ? `<div class="kit-q-bar"><div class="kit-q-progress"><span><b data-n>0</b> of ${total} answered</span><span class="meter" aria-hidden="true"><i></i></span></div>
@@ -416,7 +447,9 @@
     if (Kit.images) Kit.images.wire(el);
 
     /* Saving */
+    // For an open question `note` is the typed answer.
     const valueFor = (q, choice, note) => {
+      if (isText(q)) return { questionId: q.id, question: q.title, type: "text", text: (note || "").trim() };
       const o = choice ? optOf(q, choice) : null, rec = q.recommended ? optOf(q, q.recommended) : null;
       return { questionId: q.id, question: q.title, choice: choice || null, choiceLabel: o ? o.label : null, recommended: q.recommended || null,
         recommendedLabel: rec ? rec.label : null, followsRecommendation: choice && q.recommended ? choice === q.recommended : null, note: (note || "").trim() };
@@ -426,7 +459,7 @@
     async function save(q, choice, note) {
       await Data.ensureAuthor();
       const sec = secOf(q); sec.classList.add("saving");
-      try { answers[q.id] = await Data.set("answer." + q.id, valueFor(q, choice, note)); }
+      try { answers[q.id] = await D.set("answer." + q.id, valueFor(q, choice, note)); }
       catch (e) { flash(q, "Couldn’t save: " + e.message); }
       finally { sec.classList.remove("saving"); paint(); }
     }
@@ -435,6 +468,9 @@
       const ta = secOf(q).querySelector("textarea");
       paintQuestion(q, { value: valueFor(q, choice, ta.value), author: Data.author(), updatedAt: now(), pending: true });
       save(q, choice, ta.value);
+    }
+    async function clear(q) {
+      try { await D.remove("answer." + q.id); delete answers[q.id]; paint(); } catch (e) { flash(q, "Couldn’t clear: " + e.message); }
     }
     list.forEach((q) => {
       const sec = secOf(q), radios = Array.from(sec.querySelectorAll(".kit-q-opt")), ta = sec.querySelector("textarea");
@@ -447,17 +483,22 @@
           const next = radios[(i + d + radios.length) % radios.length]; next.focus(); choose(q, next.dataset.opt);
         });
       });
+      // The textarea holds a choice question's note, or an open question's answer (emptying it removes the answer).
       let timer;
-      const saveNote = () => { const cur = answers[q.id] && answers[q.id].value; if (!cur && !ta.value.trim()) return; save(q, cur ? cur.choice : null, ta.value); };
+      const saved = () => { const cur = answers[q.id] && answers[q.id].value; return (cur && (isText(q) ? cur.text : cur.note)) || ""; };
+      const saveNote = () => {
+        const cur = answers[q.id] && answers[q.id].value;
+        if (!cur && !ta.value.trim()) return;
+        if (isText(q) && !ta.value.trim()) return clear(q);
+        save(q, cur ? cur.choice : null, ta.value);
+      };
       ta.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(saveNote, 700); });
-      ta.addEventListener("blur", () => { clearTimeout(timer); const cur = answers[q.id] && answers[q.id].value; if (((cur && cur.note) || "") !== ta.value.trim()) saveNote(); });
-      sec.querySelector("[data-clear]").addEventListener("click", async () => {
-        try { await Data.remove("answer." + q.id); delete answers[q.id]; ta.value = ""; paint(); } catch (e) { flash(q, "Couldn’t clear: " + e.message); }
-      });
+      ta.addEventListener("blur", () => { clearTimeout(timer); if (saved() !== ta.value.trim()) saveNote(); });
+      sec.querySelector("[data-clear]").addEventListener("click", () => { ta.value = ""; clear(q); });
     });
     async function acceptAll() {
       await Data.ensureAuthor();
-      const open = list.filter((q) => q.recommended && !choiceOf(q));
+      const open = list.filter((q) => !isText(q) && q.recommended && !choiceOf(q));
       for (const q of open) await save(q, q.recommended, secOf(q).querySelector("textarea").value || "");
       return open.length;
     }
@@ -469,7 +510,7 @@
       el.querySelector(".kit-q-accept-note").textContent = n ? `Filled ${n} question${n === 1 ? "" : "s"} with the recommended option. Change any of them below.` : "Every question already had an answer, so nothing changed.";
     });
     async function finish(force) {
-      const missing = list.filter((q) => !choiceOf(q));
+      const missing = list.filter((q) => !done(q));
       const title = sum && sum.querySelector(".kit-q-finish-title"), text = sum && sum.querySelector(".kit-q-finish-text"), btn = sum && sum.querySelector("[data-done]");
       if (missing.length && !confirmFinish && !force) {
         confirmFinish = true;
@@ -478,10 +519,10 @@
         return false;
       }
       await Data.ensureAuthor();
-      const answered = list.filter((q) => choiceOf(q));
+      const answered = list.filter(done);
       try {
-        submitted = await Data.set("state.submitted", { at: now(), author: Data.author() || "Anonymous", answered: answered.length, total,
-          unanswered: missing.map((q) => q.id), followsRecommendations: answered.filter((q) => choiceOf(q) === q.recommended).length });
+        submitted = await D.set("state.submitted", { at: now(), author: Data.author() || "Anonymous", answered: answered.length, total,
+          unanswered: missing.map((q) => q.id), followsRecommendations: answered.filter((q) => !isText(q) && choiceOf(q) === q.recommended).length });
         confirmFinish = false;
       } catch (e) { if (text) text.textContent = "Couldn’t save: " + e.message; }
       paint();
@@ -500,21 +541,21 @@
       secOf(q).querySelector(".kit-q-updates").innerHTML = notesHtml((q.updates || []).concat(q.advice ? [{ text: q.advice }] : []), live[q.id], spec.agent);
     }
     list.forEach(paintUpdates);
-    Data.watch("comments.q-", (docs) => {
+    watching.push(D.watch("comments.q-", (docs) => {
       list.forEach((q) => { const d = docs.find((x) => x.key === "comments.q-" + q.id); live[q.id] = (d && d.value && d.value.items) || []; paintUpdates(q); });
-    }, { interval: 10000 });
+    }, { interval: 10000 }));
 
     /* Painting */
     function paintQuestion(q, doc) {
-      const sec = secOf(q), v = doc && doc.value, choice = v && v.choice;
+      const sec = secOf(q), v = doc && doc.value, choice = !isText(q) && v && v.choice, state = stateIn(q, v);
       sec.querySelectorAll(".kit-q-opt").forEach((b) => { const on = b.dataset.opt === choice; b.setAttribute("aria-checked", String(on)); b.classList.toggle("on", on); if (choice) b.tabIndex = on ? 0 : -1; });
       const ta = sec.querySelector("textarea");
-      if (document.activeElement !== ta && v) ta.value = v.note || "";
-      const st = sec.querySelector(".kit-q-state"), keeps = choice && q.recommended && choice === q.recommended;
-      st.dataset.state = choice ? (keeps ? "default" : "custom") : "open";
-      st.textContent = choice ? (keeps ? L.keep : L.changed) : L.open;
+      if (document.activeElement !== ta && v) ta.value = (isText(q) ? v.text : v.note) || "";
+      const st = sec.querySelector(".kit-q-state");
+      st.dataset.state = state;
+      st.textContent = stateLabel[state];
       const then = sec.querySelector(".kit-q-then span");
-      if (then && q.options.some((o) => o.then)) {
+      if (then) {
         const o = choice ? optOf(q, choice) : q.recommended && optOf(q, q.recommended);
         then.innerHTML = !o ? "Pick an option to see what happens next." : choice ? qInline(o.then || "") : `If you keep the default (${qx(o.label.toLowerCase())}): ${qInline(o.then || "")}`;
         then.parentElement.classList.toggle("chosen", !!choice);
@@ -522,22 +563,22 @@
       const who = sec.querySelector(".who");
       if (!who.classList.contains("err")) {
         if (doc && doc.pending) who.textContent = "Saving…";
-        else if (v) who.innerHTML = `${choice ? "Answered" : "Note saved"} by <b>${qx(doc.author || "Anonymous")}</b> · <time datetime="${qx(doc.updatedAt)}">${ago(doc.updatedAt)}</time>`;
+        else if (v) who.innerHTML = `${state !== "open" ? "Answered" : "Note saved"} by <b>${qx(doc.author || "Anonymous")}</b> · <time datetime="${qx(doc.updatedAt)}">${ago(doc.updatedAt)}</time>`;
         else who.textContent = "";
       }
       sec.querySelector("[data-clear]").hidden = !v;
     }
     function paint() {
       list.forEach((q) => paintQuestion(q, answers[q.id]));
-      const n = list.filter((q) => choiceOf(q)).length;
+      const n = list.filter(done).length;
       const nEl = el.querySelector("[data-n]"); if (nEl) { nEl.textContent = n; el.querySelector(".kit-q-progress .meter i").style.width = (n / total) * 100 + "%"; el.querySelector(".kit-q-progress .meter").classList.toggle("good", n === total); }
-      el.querySelectorAll(".kit-q-jump a[data-q]").forEach((a) => { const q = byId[a.dataset.q], c = q && choiceOf(q); a.dataset.state = c ? (c === q.recommended ? "default" : "custom") : "open"; });
+      el.querySelectorAll(".kit-q-jump a[data-q]").forEach((a) => { const q = byId[a.dataset.q]; a.dataset.state = q ? stateIn(q, answers[q.id] && answers[q.id].value) : "open"; });
       if (sum) {
         sum.querySelector("tbody").innerHTML = list.map((q, i) => {
-          const v = answers[q.id] && answers[q.id].value, rec = q.recommended && optOf(q, q.recommended);
+          const v = answers[q.id] && answers[q.id].value, rec = !isText(q) && q.recommended && optOf(q, q.recommended);
           return `<tr data-q="${qx(q.id)}" tabindex="0"><td><span class="num">${pad2(i + 1)}</span> ${qx(q.title)}</td>
-            <td>${v && v.choice ? `<b>${qx(v.choiceLabel)}</b>${q.recommended ? (v.choice === q.recommended ? ` <span class="tag good">${qx(L.keep)}</span>` : ` <span class="tag thread">${qx(L.changed)}</span>`) : ""}` : `<span class="tag warn dot">${qx(L.open)}</span>`}</td>
-            <td class="kit-q-hide-sm kit-q-notecell">${v && v.note ? qx(v.note) : '<span class="faint">—</span>'}</td>${toolbar ? `<td class="muted">${rec ? qx(rec.label) : "—"}</td>` : ""}</tr>`;
+            <td>${isText(q) ? (v && v.text ? `<span class="kit-q-anstext">${qx(v.text)}</span>` : `<span class="tag warn dot">${qx(L.open)}</span>`) : v && v.choice ? `<b>${qx(v.choiceLabel)}</b>${q.recommended ? (v.choice === q.recommended ? ` <span class="tag good">${qx(L.keep)}</span>` : ` <span class="tag thread">${qx(L.changed)}</span>`) : ""}` : `<span class="tag warn dot">${qx(L.open)}</span>`}</td>
+            <td class="kit-q-hide-sm kit-q-notecell">${v && !isText(q) && v.note ? qx(v.note) : '<span class="faint">—</span>'}</td>${toolbar ? `<td class="muted">${rec ? qx(rec.label) : "—"}</td>` : ""}</tr>`;
         }).join("");
         const btn = sum.querySelector("[data-done]");
         if (btn && !confirmFinish) {
@@ -559,15 +600,15 @@
       el.querySelectorAll(".kit-q").forEach((s) => io.observe(s));
     }
     paint();
-    Data.watch("answer.", (docs) => {
+    watching.push(D.watch("answer.", (docs) => {
       const seen = new Set();
       docs.forEach((d) => { const id = d.key.slice(7); if (byId[id]) { answers[id] = d; seen.add(id); } });
       Object.keys(answers).forEach((id) => { if (!seen.has(id)) delete answers[id]; });
       paint();
-    }, { interval: 6000 });
-    if (finishOn) Data.watch("state.submitted", (docs) => { submitted = docs.find((d) => d.key === "state.submitted") || null; paint(); }, { interval: 10000 });
-    setInterval(paint, 60000); // keep "x min ago" fresh
-    return { el, acceptAll, finish, answers: () => ({ ...answers }), paint };
+    }, { interval: 6000 }));
+    if (finishOn) watching.push(D.watch("state.submitted", (docs) => { submitted = docs.find((d) => d.key === "state.submitted") || null; paint(); }, { interval: 10000 }));
+    const ticker = setInterval(paint, 60000); // keep "x min ago" fresh
+    return { el, acceptAll, finish, answers: () => ({ ...answers }), paint, stop: () => { watching.forEach((stop) => stop()); clearInterval(ticker); } };
   }
   Kit.questions = questions;
 

@@ -4,16 +4,18 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import { APP_VERSION, ArtifactError } from './shared.js';
-import type { Client } from './client.js';
+import { configuration, type Client } from './client.js';
 import type { LintResult } from './lint.js';
-import { bundledSkill } from './bundled-skill.js';
-import { dataPath, feedback, feedbackText, json, searchArtifacts, setArchived, shareArtifact, shareStatus, unshareArtifact, updateDirectory, waitForFeedback, type DataDoc } from './operations.js';
+import { bundledSkills } from './bundled-skill.js';
+import { briefImages, dataPath, feedback, feedbackText, inboxAsk, inboxDone, inboxReply, inboxSend, json, receiptText, recipient, searchArtifacts, sender, setArchived, shareArtifact, shareStatus, unshareArtifact, updateDirectory, waitForFeedback, type DataDoc } from './operations.js';
 
 /* `artifact mcp`: the CLI's core operations as MCP tools on stdio, bound to the server and token the CLI selected. */
 
 const INSTRUCTIONS = `Artifact Library publishes folders of HTML as versioned pages with stable links, and stores what readers answer, comment and approve on them.
 Workflow: search before creating; copy a reference (create_from_reference, e.g. ref-implementation-review, ref-decision-questionnaire, ref-live-run-log) instead of starting from scratch; edit content, not plumbing (each index.html starts with an EDITING GUIDE); after publishing, run lint and fix its errors and warnings before sharing the link; publish with a clear title and description; share the url; after sharing a link that asks for answers or review, call wait_for_feedback (again with since=cursor while it says waiting) or, if you have a shell that runs commands in the background, run artifact wait <slug> there; when the user says they answered or commented, read feedback (documents marked not sent yet are drafts a reader is holding until they press Send to agent: don't act on them unless asked); reply in the same thread with data_append; publish changes with update so the link and history stay.
 Saved-data keys: comments.<anchor> (thread with value.items), answer.<question> ({choice, note}), review.<item> ({verdict, note}), state.<name> (live state, e.g. state.run for run logs).`;
+const INBOX_INSTRUCTIONS = `
+To ask a person for a decision or a review, use inbox_ask or inbox_send (one item per decision, self-contained, ending with what you need; reuse the key for updates), then wait_for_feedback on the slug it returns.`;
 
 type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
 const text = (value: unknown): Result => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] });
@@ -27,8 +29,9 @@ async function guarded(action: () => Promise<Result>): Promise<Result> {
 const slug = z.string().describe('Artifact slug, e.g. q4-report');
 const key = z.string().describe('Data key, e.g. comments.finding-F2, answer.toolbar, review.overall, state.run');
 
-export function createMcpServer(api: Client) {
-  const server = new McpServer({ name: 'artifact-library', version: APP_VERSION }, { instructions: INSTRUCTIONS });
+/** `user`: the configured user (artifact config set user <id>). Without one the inbox is off: no inbox tools, skill or instructions. */
+export function createMcpServer(api: Client, user?: string) {
+  const server = new McpServer({ name: 'artifact-library', version: APP_VERSION }, { instructions: user ? INSTRUCTIONS + INBOX_INSTRUCTIONS : INSTRUCTIONS });
   const author = (given?: string) => given ?? server.server.getClientVersion()?.name ?? 'Agent';
   const tool = <S extends z.ZodRawShape>(name: string, description: string, shape: S, run: (args: z.infer<z.ZodObject<S>>) => Promise<unknown>, readOnly = false) =>
     server.registerTool(name, { description, inputSchema: shape, annotations: { readOnlyHint: readOnly, openWorldHint: false } },
@@ -109,7 +112,31 @@ export function createMcpServer(api: Client) {
     { slug, restore: z.boolean().optional() },
     async a => setArchived(api, a.slug, !a.restore));
 
-  for (const [name, content] of Object.entries(bundledSkill)) {
+  // Inbox, only with a configured user: the recipient defaults to that user; the sender to this MCP client.
+  if (user) {
+    const to = z.string().optional().describe('Recipient: a user id on the server; default: the configured user (artifact config set user <id>)');
+    const agent = z.string().optional().describe('Who is asking; defaults to the agent name');
+    const from = async (given?: string) => sender(given ?? server.server.getClientVersion()?.name);
+    const inboxKey = z.string().optional().describe('Reuse it to update the open item (same page, answers kept) instead of adding another');
+    tool('inbox_ask', 'Ask a person through their inbox. The server builds a page in their inbox with the brief, what you need and the questions, then you wait for the answer with wait_for_feedback on the returned slug. One message per decision, self-contained.',
+      { to, title: z.string().describe('What the decision is about'), brief: z.string().describe('Self-contained Markdown: what happened, why it matters, the options. Headings, lists, tables, ```mermaid diagrams, ```chart blocks (an ECharts option as JSON) and images ![caption](shots/a.png) read from dir'),
+        need: z.string().describe('What I need from you, in one sentence'), questions: z.array(z.record(z.string(), z.any())).optional().describe('The kit questions block spec: [{id, title, context, recommended, why, options: [{id, label, summary, pros, cons}]}]'),
+        attach: z.array(z.string()).optional().describe('Slugs of artifacts to link'), key: inboxKey, expires: z.string().optional().describe('ISO date or duration such as 3d: after it the item counts as expired'),
+        closes_after: z.string().optional().describe('Info messages: done after this ISO date or duration'), kind: z.enum(['question', 'info']).optional().describe('question (default) or info (no questions)'), agent,
+        dir: z.string().optional().describe('Absolute folder the brief\'s relative image paths are read from (default: this server\'s working folder)') },
+      async a => receiptText(await inboxAsk(api, { to: await recipient(a.to), title: a.title, brief: a.brief, images: await briefImages(a.brief, a.dir ?? process.cwd()), need: a.need, questions: a.questions, attach: a.attach, key: a.key, expires: a.expires, closesAfter: a.closes_after, kind: a.kind, from: await from(a.agent) })));
+    tool('inbox_send', 'Put an existing artifact in a person\'s inbox for review, saying what you need from them. Wait for their verdicts and comments with wait_for_feedback on the slug.',
+      { slug, need: z.string().describe('What I need from you, e.g. "Approve the plan or say what to change"'), to, key: inboxKey, agent },
+      async a => receiptText(await inboxSend(api, { to: await recipient(a.to), slug: a.slug, need: a.need, key: a.key, from: await from(a.agent) }), true));
+    tool('inbox_reply', 'Write in an inbox item\'s thread (item id msg-… or rev-…).', { id: z.string().describe('Inbox item id'), text: z.string(), agent },
+      async a => inboxReply(api, a.id, a.text, await from(a.agent)));
+    tool('inbox_done', 'Mark an inbox item done: it leaves the person\'s open items.', { id: z.string().describe('Inbox item id') },
+      async a => inboxDone(api, a.id));
+    server.registerResource('skill-artifact-inbox', 'artifact://skill/artifact-inbox/SKILL.md', { title: 'Agent skill: artifact-inbox', mimeType: 'text/markdown' },
+      async uri => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: bundledSkills['artifact-inbox']['SKILL.md'] }] }));
+  }
+
+  for (const [name, content] of Object.entries(bundledSkills['artifact-publishing'])) {
     server.registerResource(`skill-${name}`, `artifact://skill/${name}`, { title: `Agent skill: ${name}`, mimeType: 'text/markdown' },
       async uri => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: content }] }));
   }
@@ -119,7 +146,7 @@ export function createMcpServer(api: Client) {
 }
 
 export async function runMcp(api: Client) {
-  const server = createMcpServer(api);
+  const server = createMcpServer(api, (await configuration()).user);
   const transport = new StdioServerTransport();
   const closed = new Promise<void>(resolve => { transport.onclose = () => resolve(); });
   await server.connect(transport);

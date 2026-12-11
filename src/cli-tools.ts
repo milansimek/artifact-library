@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { ArtifactError, APP_VERSION } from './shared.js';
 import { normalizeServer } from './client.js';
-import { bundledSkill } from './bundled-skill.js';
+import { bundledSkills, type SkillName } from './bundled-skill.js';
 
 const exec = promisify(execFile);
 export const DEFAULT_IMAGE = 'ghcr.io/milansimek/artifact-library';
@@ -22,21 +22,24 @@ export function agentSkillPath(agent: Agent, env: NodeJS.ProcessEnv = process.en
     : env.CODEX_HOME ?? path.join(home, '.codex');
   return path.join(base, 'skills', 'artifact-publishing');
 }
-export async function installSkill(target: string, overwrite: boolean) {
-  const directory = path.resolve(target);
-  await mkdir(directory, { recursive: true });
+/** Where each skill goes: artifact-publishing into `directory`; with `inbox`, artifact-inbox into the folder beside it. */
+export function skillTargets(directory: string, inbox: boolean): { skill: SkillName; directory: string }[] {
+  const main = path.resolve(directory);
+  return [{ skill: 'artifact-publishing', directory: main }, ...(inbox ? [{ skill: 'artifact-inbox' as const, directory: path.join(path.dirname(main), 'artifact-inbox') }] : [])];
+}
+export async function installSkills(targets: { skill: SkillName; directory: string }[], overwrite: boolean) {
   // Check every destination before changing any existing skill files.
   const { lstat } = await import('node:fs/promises');
-  if (!overwrite) for (const name of Object.keys(bundledSkill)) {
-    try { await lstat(path.join(directory, name)); throw new ArtifactError('DESTINATION_EXISTS', `Skill file exists: ${name}; use --overwrite`); }
+  if (!overwrite) for (const target of targets) for (const name of Object.keys(bundledSkills[target.skill])) {
+    try { await lstat(path.join(target.directory, name)); throw new ArtifactError('DESTINATION_EXISTS', `Skill file exists: ${path.join(target.directory, name)}; use --overwrite`); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   }
-  for (const [name, content] of Object.entries(bundledSkill)) {
-    const file = path.join(directory, name);await mkdir(path.dirname(file), { recursive: true });
+  for (const target of targets) for (const [name, content] of Object.entries(bundledSkills[target.skill])) {
+    const file = path.join(target.directory, name);await mkdir(path.dirname(file), { recursive: true });
     const handle = await open(file, overwrite ? 'w' : 'wx', 0o644);
     try { await handle.writeFile(content); } finally { await handle.close(); }
   }
-  return { directory, files: Object.keys(bundledSkill), version: APP_VERSION };
+  return targets.map(target => ({ skill: target.skill, directory: target.directory, files: Object.keys(bundledSkills[target.skill]), version: APP_VERSION }));
 }
 
 export function browserCommand(url: string, platform: NodeJS.Platform = process.platform): [string, string[]] {

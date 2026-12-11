@@ -3,7 +3,8 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import path from 'node:path';
 import { Storage } from './storage.js';
-import { ArtifactError, DEFAULT_LIMITS, compareFiles, normalizeTags, validateSlug, type Limits } from './shared.js';
+import { ArtifactError, DEFAULT_LIMITS, compareFiles, normalizeTags, resolveFile, validateSlug, type Limits } from './shared.js';
+import { contentType, lookup } from 'mime-types';
 import { packArchive } from './archive.js';
 import { serveFile } from './serving.js';
 import { noticeScript } from './notice.js';
@@ -17,9 +18,13 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { missing } from './fs.js';
 import { ArtifactData, DATA_WAIT, type ListOptions, type Writer } from './data.js';
-import { markPurged, seedArtifacts } from './seed.js';
+import { markPurged, seedArtifacts, shippedKit } from './seed.js';
 import { media } from './media-assets.js';
 import { registerLibs } from './libs.js';
+import { PERSON_COOKIE, People, refuseCrossSite, type User } from './identity.js';
+import { Inbox, sender } from './inbox.js';
+import { inboxCss, inboxHtml, inboxScript, pickerPage } from './inbox-page.js';
+import { registerPush, type PushKeys } from './push.js';
 
 export interface AppOptions {
   dataDir: string; publicUrl: string; logger?: boolean; previews?: boolean; seedDir?: string;
@@ -32,8 +37,15 @@ export interface AppOptions {
   /** Origin of share links (SHARE_BASE_URL), e.g. a public hostname whose /share/ path skips the login in front of
    *  the rest of the server. Defaults to publicUrl. */
   shareBaseUrl?: string;
+  /** The people agents can ask (USERS_FILE); each browser picks one. Unset: no inbox, and /api/v1/me answers nobody. */
+  users?: User[];
+  /** Web Push keys (PUSH_VAPID_PUBLIC_KEY, PUSH_VAPID_PRIVATE_KEY, PUSH_SUBJECT); needs users. Unset: push is off.
+   *  fetch reaches the push services and defaults to the global fetch. */
+  push?: PushKeys & { fetch?: (url: string, init: RequestInit) => Promise<Response> };
 }
-declare module 'fastify' { interface FastifyContextConfig { auth?: boolean } }
+declare module 'fastify' {
+  interface FastifyContextConfig { auth?: boolean }
+}
 function header(request: FastifyRequest, key: string) {
   const value = request.headers[key];
   if (Array.isArray(value)) throw new ArtifactError('INVALID_HEADER', `Repeated header: ${key}`);
@@ -89,6 +101,12 @@ export async function buildApp(options: AppOptions) {
   // Long-polling data lists answer at once when the server shuts down instead of holding it open.
   const closing = new AbortController();
   app.addHook('preClose', async () => { closing.abort(); await previews.close(); });
+  if (options.push && !options.users) throw new Error('Push notifications need USERS_FILE: they go to the people it lists');
+  const people = options.users ? new People(options.users) : undefined;
+  /** Whose inbox, devices and count a request sees: the person its browser picked, or a one-person server's person. */
+  const person = (request: FastifyRequest) => people?.person(request.headers);
+  let kit: Promise<string | undefined> | undefined;
+  const inbox = options.users ? new Inbox(storage, data, options.users, () => (kit ??= shippedKit(options.seedDir))) : undefined;
   app.decorate('storage', storage);
   app.addContentTypeParser('application/gzip', (_request, payload, done) => done(null, payload));
   app.setErrorHandler((error, request, reply) => {
@@ -129,23 +147,49 @@ export async function buildApp(options: AppOptions) {
   app.get('/_artifact/library.js', (_request, reply) => reply.type('application/javascript').header('Cache-Control', 'no-cache').send(libraryScript));
   app.get('/api/v1/server', () => ({
     version: APP_VERSION, apiVersion: API_VERSION,
-    capabilities: ['catalog', 'metadata', 'version-toolbar', 'previews', 'data', 'data-wait', 'archive', 'tags', 'share', ...(options.previews ? ['lint'] : []), ...(tokenDigest ? ['auth'] : [])],
+    capabilities: ['catalog', 'metadata', 'version-toolbar', 'previews', 'data', 'data-wait', 'archive', 'tags', 'share', ...(options.previews ? ['lint'] : []), ...(tokenDigest ? ['auth'] : []), ...(inbox ? ['inbox'] : []), ...(options.push ? ['push'] : [])],
     previewsEnabled: options.previews ?? false, auth: tokenDigest ? 'token' : 'none', limits
   }));
+  // Service worker, manifest and /api/v1/push; notify is what the inbox sends with.
+  const { notify, follow } = registerPush(app, { storage, person, people: options.users?.map(user => user.id) ?? [], keys: options.push, fetch: options.push?.fetch });
+  // Who you are: a choice per browser, remembered in a cookie for the whole server. Not a login: it only decides whose
+  // inbox the browser shows and whose replies it writes. A one-person server answers that person and nobody picks.
+  const me = (user: User | undefined) => ({ user: user ? { id: user.id, name: user.name } : null, users: (options.users ?? []).map(({ id, name }) => ({ id, name })) });
+  const overHttps = (request: FastifyRequest) => {
+    try { if (typeof request.headers.origin === 'string') return new URL(request.headers.origin).protocol === 'https:'; } catch { /* "null" and the like */ }
+    return request.headers['x-forwarded-proto'] === 'https' || request.protocol === 'https';
+  };
+  const personCookie = (request: FastifyRequest, id: string | undefined) =>
+    `${PERSON_COOKIE}=${id ?? ''}; Path=/; Max-Age=${id ? 31536000 : 0}; SameSite=Lax${overHttps(request) ? '; Secure' : ''}`;
+  app.get('/api/v1/me', (request, reply) => reply.header('Cache-Control', 'no-store').send(me(person(request))));
+  // {id} picks a person, {id: null} forgets the choice. endpoint: this browser's push subscription, which moves along.
+  app.post<{ Body: { id?: unknown; endpoint?: unknown } | undefined }>('/api/v1/me', { bodyLimit: 8 * 1024 }, async (request, reply) => {
+    refuseCrossSite(request.headers);
+    if (!people) throw new ArtifactError('NO_PEOPLE', 'This server lists no people (USERS_FILE)', 404);
+    const input = request.body;
+    if (!input || typeof input !== 'object' || Array.isArray(input) || !('id' in input)) throw new ArtifactError('INVALID_PERSON', 'Send {"id": "<user id>"} or {"id": null}');
+    const chosen = input.id === null ? undefined : people.get(input.id);
+    if (input.id !== null && !chosen) throw new ArtifactError('UNKNOWN_USER', `Unknown user: ${String(input.id)}. Pick one of: ${people.users.map(user => user.id).join(', ')}`);
+    const now = chosen ?? people.only;
+    if (typeof input.endpoint === 'string' && input.endpoint) await follow(input.endpoint, now?.id);
+    return reply.header('Cache-Control', 'no-store').header('Set-Cookie', personCookie(request, chosen?.id)).send(me(now));
+  });
   app.get('/api/v1/auth', (request, reply) => reply.header('Cache-Control', 'no-store').send({ required: Boolean(tokenDigest), authenticated: tokenDigest ? authenticated(request) : true }));
   async function enriched(stored: Awaited<ReturnType<Storage['get']>>) {
     const { share, ...artifact } = stored;
     return { ...artifact, tags: artifact.tags ?? [], ...(share ? { share: { url: shareUrl(share.token), createdAt: share.createdAt } } : {}), ...storage.urls(artifact.slug, artifact.latestVersion), preview: await previews.status(artifact.slug, artifact.latestVersion), previewUrl: `/api/v1/artifacts/${artifact.slug}/versions/${artifact.latestVersion}/preview` };
   }
+  // What the library lists: not inbox message pages, which people find in their inbox.
+  const listed = async () => (await storage.list()).filter(artifact => !artifact.unlisted);
   app.get<{ Querystring: CatalogQuery }>('/api/v1/artifacts', async (request, reply) => {
-    const result = queryCatalog(await storage.list(), request.query);
+    const result = queryCatalog(await listed(), request.query);
     return reply.header('Cache-Control', 'no-store').send({ ...result, artifacts: await Promise.all(result.artifacts.map(enriched)) });
   });
   app.get<{ Params: { slug: string } }>('/api/v1/artifacts/:slug', async (request, reply) => {
     const artifact = await storage.get(request.params.slug);
     return reply.header('Cache-Control', 'no-store').send(await enriched(artifact));
   });
-  app.get('/api/v1/tags', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({ tags: catalogTags(await storage.list()) }));
+  app.get('/api/v1/tags', async (_request, reply) => reply.header('Cache-Control', 'no-store').send({ tags: catalogTags(await listed()) }));
   app.patch<{ Params: { slug: string }; Body: { title?: string; description?: string; tags?: string[]; expectedRevision: number } }>('/api/v1/artifacts/:slug', write, async (request, reply) => {
     if (!request.body || typeof request.body !== 'object' || Array.isArray(request.body)) throw new ArtifactError('INVALID_METADATA', 'Send a metadata JSON object');
     const result = await storage.metadata(request.params.slug, request.body, request.body.expectedRevision, header(request, 'idempotency-key') ?? randomUUID());
@@ -200,6 +244,7 @@ export async function buildApp(options: AppOptions) {
     await markPurged(storage.root, slug); // first, so seeding can never bring it back even after a crash
     const result = await storage.purge(slug);
     await previews.remove(slug);
+    await inbox?.forget(slug);
     return reply.header('Cache-Control', 'no-store').send(result);
   });
   app.post<{ Params: { slug: string } }>('/api/v1/artifacts/:slug/preview', write, async (request, reply) => {
@@ -238,7 +283,9 @@ export async function buildApp(options: AppOptions) {
   };
   // The reader's instant-sync choice is a cookie for the whole server, set by the toolbar, so it covers every artifact
   // and every page (old kits included) in that browser. artifact_sync=hold marks their changes held until they send.
-  const hold = (request: FastifyRequest) => /(?:^|;\s*)artifact_sync=hold(?:;|$)/.test(request.headers.cookie ?? '');
+  // Saves from the inbox screen are always held: there the person's Send is what reaches the agent.
+  const fromInbox = (request: FastifyRequest) => { try { return /^\/inbox(?:\/|$)/.test(new URL(request.headers.referer ?? '').pathname); } catch { return false; } };
+  const hold = (request: FastifyRequest) => /(?:^|;\s*)artifact_sync=hold(?:;|$)/.test(request.headers.cookie ?? '') || fromInbox(request);
   const noStore = <T>(reply: import('fastify').FastifyReply, value: T) => reply.header('Cache-Control', 'no-store').send(value);
   // Guard against accidents, not attackers (the service is unauthenticated by design): a page served from
   // one artifact may not change another artifact's data. The CLI sends no Referer and is unaffected.
@@ -302,6 +349,71 @@ export async function buildApp(options: AppOptions) {
     const before = await storage.version(request.params.slug, from), after = await storage.version(request.params.slug, to);
     return { from, to, changes: compareFiles(before.files, after.files), entryChanged: before.entry !== after.entry, noticeChanged: before.notice !== after.notice };
   });
+  /* Inbox (with USERS_FILE): agents ask a person; GET /api/v1/inbox lists the items of the person the browser picked. */
+  if (inbox) {
+    const inboxLimit = { bodyLimit: 1024 * 1024 };
+    // Every inbox route that changes something, now and later: no writes from pages on other sites.
+    app.addHook('onRequest', async request => {
+      if (request.method !== 'GET' && request.method !== 'HEAD' && request.url.startsWith('/api/v1/inbox')) refuseCrossSite(request.headers);
+    });
+    // A push to the recipient's devices for items that need them; FYI items don't ring. The tag makes an update replace
+    // the earlier notification. Never fails the request: notify logs and counts its own failures.
+    async function ring(id: string, verb: string) {
+      const item = await inbox!.get(id);
+      if (item.kind === 'info') return;
+      await notify(item.to, { title: `${item.from.agent} ${verb}`, body: item.title, url: `/inbox/${item.id}`, tag: item.id });
+    }
+    // A message carries its brief's images as base64: up to 20 MB of them.
+    app.post('/api/v1/inbox/messages', { ...write, bodyLimit: 32 * 1024 * 1024 }, async (request, reply) => {
+      const { publication, ...receipt } = await inbox.message(request.body);
+      if (!publication.unchanged) void previews.enqueue(publication.slug, publication.version).catch(error => request.log.error(error, 'Could not queue preview'));
+      void ring(receipt.id, 'needs your answer');
+      return reply.code(receipt.updated ? 200 : 201).header('Cache-Control', 'no-store').send(receipt);
+    });
+    app.post('/api/v1/inbox/reviews', { ...write, ...inboxLimit }, async (request, reply) => {
+      const receipt = await inbox.review(request.body);
+      void ring(receipt.id, 'sent you a review');
+      return reply.code(receipt.updated ? 200 : 201).header('Cache-Control', 'no-store').send(receipt);
+    });
+    app.get('/api/v1/inbox', async (request, reply) => {
+      const user = person(request);
+      if (!user) throw new ArtifactError('PERSON_REQUIRED', 'The inbox belongs to a person: pick who you are at /inbox', 401);
+      return noStore(reply, { user: { id: user.id, name: user.name }, ...(await inbox.list(user.id)) });
+    });
+    app.get<{ Params: { id: string } }>('/api/v1/inbox/items/:id', async (request, reply) => noStore(reply, await inbox.view(await inbox.get(request.params.id))));
+    // A browser that picked a person writes as that person; a request without the cookie (the CLI) is an agent's.
+    app.post<{ Params: { id: string } }>('/api/v1/inbox/items/:id/thread', dataLimit, async (request, reply) => {
+      const user = people!.picked(request.headers);
+      const writer = user ? { role: 'human' as const, author: user.name } : { role: 'agent' as const, author: sender((request.body as { from?: unknown } | undefined)?.from).agent };
+      return reply.code(201).header('Cache-Control', 'no-store').send(await inbox.reply(request.params.id, request.body, writer));
+    });
+    app.post<{ Params: { id: string } }>('/api/v1/inbox/items/:id/done', async (request, reply) =>
+      noStore(reply, await inbox.done(request.params.id, people!.picked(request.headers))));
+    // The inbox screen: one page for /inbox and /inbox/<id> (its script reads the path). A browser that has not picked
+    // a person, or asks to switch (?switch), gets the picker; the page itself holds no data, the API answers for the person.
+    // On a one-person server the screen picks that person, so the replies written there are theirs, not an agent's.
+    const inboxPage = async (request: FastifyRequest<{ Querystring: { switch?: string } }>, reply: import('fastify').FastifyReply) => {
+      const picked = people!.picked(request.headers), only = people!.only;
+      reply.type('text/html; charset=utf-8').header('Cache-Control', 'no-store').header('X-Robots-Tag', 'noindex');
+      if (only) return (picked ? reply : reply.header('Set-Cookie', personCookie(request, only.id))).send(inboxHtml);
+      return picked && request.query.switch === undefined ? reply.send(inboxHtml) : reply.send(pickerPage(people!.users, picked));
+    };
+    app.get('/inbox', inboxPage);
+    app.get('/inbox/:id', inboxPage);
+    app.get('/_artifact/inbox.css', (_request, reply) => reply.type('text/css').header('Cache-Control', 'no-cache').send(inboxCss));
+    app.get('/_artifact/inbox.js', (_request, reply) => reply.type('application/javascript').header('Cache-Control', 'no-cache').send(inboxScript));
+    // The kit this server ships (the one message pages are built with), for the inbox screen's questions block.
+    app.get<{ Params: { '*': string } }>('/_artifact/kit/*', async (request, reply) => {
+      const dir = await (kit ??= shippedKit(options.seedDir));
+      const gone = () => new ArtifactError('FILE_NOT_FOUND', 'File not found', 404);
+      if (!dir) throw gone();
+      let file: string;
+      try { file = resolveFile(dir, request.params['*']); } catch { throw gone(); }
+      if (!(await stat(file).then(info => info.isFile(), () => false))) throw gone();
+      const mime = lookup(file) || 'application/octet-stream';
+      return reply.type(contentType(mime) || mime).header('Cache-Control', 'no-cache').send(createReadStream(file));
+    });
+  }
   registerLibs(app, options.libsDir ? path.resolve(options.libsDir) : undefined, '/_artifact/libs/');
   registerLibs(app, options.libsDir ? path.resolve(options.libsDir) : undefined, '/share/_artifact/libs/'); // for shared pages: only /share/ is public
   app.get('/_artifact/notice.js', (_request, reply) => reply.type('application/javascript; charset=utf-8').header('Cache-Control', 'no-cache').send(noticeScript));

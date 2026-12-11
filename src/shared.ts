@@ -34,6 +34,8 @@ export interface Artifact {
   tags?: string[];
   /** Set while the artifact is shared: /share/<token>/ serves its latest version to anyone with the link. */
   share?: { token: string; createdAt: string };
+  /** An inbox message page: left out of the catalogue, search and tags (people find it in their inbox). */
+  unlisted?: true;
 }
 
 export const MAX_TAGS = 12;
@@ -61,7 +63,7 @@ export const SHARE_TOKEN = /^[A-Za-z0-9_-]{22}$/;
 /** Saved-data keys that send everything a reader saved to waiting agents: the toolbar's "Send to agent" and a page's "I'm done". */
 export const SEND_KEYS = ['state.sent', 'state.submitted'];
 
-export const APP_VERSION = '0.19.0';
+export const APP_VERSION = '0.20.0';
 export const API_VERSION = 1;
 
 export function metadataText(value: unknown, field: string, required = false): string {

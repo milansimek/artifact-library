@@ -15,13 +15,14 @@ Agents rely on these key prefixes; keep them.
 | Key | Value | Typical writer |
 |---|---|---|
 | `comments.<anchor>` | `{ items: [{ id, author, role, createdAt, text, resolved }] }` | `Kit.comments`, `artifact data append` |
-| `answer.<question>` | `{ questionId, question, choice, choiceLabel, recommended, recommendedLabel, followsRecommendation, note }` | the kit's questions block (`[data-questions]`), picks |
+| `answer.<question>` | `{ questionId, question, choice, choiceLabel, recommended, recommendedLabel, followsRecommendation, note }`; an open question (`type: "text"`) saves `{ questionId, question, type: "text", text }` | the kit's questions block (`[data-questions]`), picks |
 | `review.<item>` | `{ verdict: "approved" \| "changes" \| "question", note }` | review pages |
 | `annotations.<image>` | `{ image: { src, title, w, h, page }, items: [{ id, author, role, createdAt, text, resolved, shape: "box" \| "pin", x, y, w, h, n }] }` (x/y/w/h in % of the image); replies are items with `replyTo` | readers marking a screenshot (`kit-data.js`), `artifact data append` |
 | `state.checklist` | `{ runId, title, startedAt, startedBy, steps: { <id>: { done, by, at, note, noteBy, noteAt } } }` | the kit's steps block (`[data-steps]`), ticks and notes |
 | `state.checklist.<runId>` | an archived run: the same, plus `archivedAt`, `archivedBy` | the steps block's "Start a new run" |
 | `state.<name>` | anything | live pages (run logs) and agents |
 | `state.sent`, `state.submitted` | `{ at, author, … }`; the questions block's `state.submitted` adds `answered, total, unanswered, followsRecommendations` | the toolbar's "Send to agent", a page's "I'm done": they send held changes |
+| `comments.inbox`, `state.inbox` | a reply in the inbox thread `{ items: [{ text, item, … }] }`; marked done `{ done, item }` | the inbox, when the person (never an agent) replies or marks an item done |
 
 ## When answers reach the agent
 
@@ -30,7 +31,7 @@ Every save is stored at once, and agents can always read it with `artifact feedb
 - **Instant sync on** (the default): each save is sent at once.
 - **Instant sync off**: saves are *held*. The toolbar shows "N changes not sent" with a **Send to agent** button, which writes `state.sent` `{at, author, changes}` and sends everything. A page's own "I'm done" (`state.submitted`, as in `ref-decision-questionnaire`) sends too. Turning instant sync back on sends what is still held.
 
-The switch is in the toolbar's ⋯ menu on every artifact. It is one setting per browser for the whole server (the `artifact_sync` cookie), so it covers every artifact, including ones published before this existed, without changes to their pages. Held documents carry `held: true`; `artifact feedback` marks them "not sent yet" until the next send. Pages published with `--no-toolbar` have no Send button, so readers who hold changes send them from another artifact's toolbar or with the page's own "I'm done".
+The switch is in the toolbar's ⋯ menu on every artifact. It is one setting per browser for the whole server (the `artifact_sync` cookie), so it covers every artifact, including ones published before this existed, without changes to their pages. Saves made on the inbox screen are always held: there the person's **Send** is what reaches the agent. Held documents carry `held: true`; `artifact feedback` marks them "not sent yet" until the next send. Pages published with `--no-toolbar` have no Send button, so readers who hold changes send them from another artifact's toolbar or with the page's own "I'm done".
 
 For decisions, use the kit's questions block rather than writing answers yourself: `<div data-questions-src="PLAN.questions"></div>` (or `[data-questions]` with JSON, or `Kit.questions(el, spec)`) saves `answer.<id>` per question and `state.submitted` on "I'm done", exactly as above, and fires `kit:answers` on the element whenever answers change. `ref-decision-questionnaire` and the decisions in `ref-code-review` use it; in a code review `recommended` is what was built and `followsRecommendation` means the reviewer agrees with it. The agent answers on a question in `comments.q-<id>` (`artifact data append <slug> comments.q-<id> --item '{"text":"…"}' --author "Claude Code"`): open pages show it under the question within about 10 s, without a new version, and resolved items are hidden.
 
@@ -75,6 +76,7 @@ document.addEventListener("kit:ready", async () => {
 | `Kit.data.list(prefix)` | Documents with a prefix |
 | `Kit.data.append(key, item)` / `updateItem(key, id, changes)` / `removeItem(key, id)` | Threads, atomically on the server (`removeItem` also removes replies to the item) |
 | `Kit.data.watch(prefix, callback, {interval})` | Poll for changes; returns `stop()` |
+| `Kit.data.for(slug)` | The same calls on another artifact's data on this server (`Kit.questions(el, {slug, …})` saves there; the inbox screen uses it) |
 | `Kit.comments(element, {key, title, placeholder, compact})` | A complete comment thread with resolve/reopen |
 | `Kit.data.author()` / `askAuthor()` / `personKey()` | The reader's name (asked once, remembered per server in the browser) and a stable per-person key suffix |
 

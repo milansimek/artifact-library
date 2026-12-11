@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { ArtifactError, encodePath } from './shared.js';
 import type { Previews } from './previews.js';
 import type { Storage } from './storage.js';
+import { shippedKit } from './seed.js';
 
 /* Lint: render a published version in the server's headless browser (the one previews use) and report
    concrete problems an agent can fix without a browser of its own: layout, navigation, walls of text,
@@ -228,12 +229,8 @@ export class Linter {
   /** sha256 of the kit.js the server's references carry; undefined without a seed (SEED=false). */
   private kitDigest(): Promise<string | undefined> {
     this.currentKit ??= (async () => {
-      if (!this.seedDir) return undefined;
-      for (const slug of (await readdir(this.seedDir).catch(() => [] as string[])).sort()) {
-        const file = await readFile(path.join(this.seedDir, slug, 'files', 'kit', 'kit.js')).catch(() => undefined);
-        if (file) return createHash('sha256').update(file).digest('hex');
-      }
-      return undefined;
+      const kit = await shippedKit(this.seedDir);
+      return kit ? createHash('sha256').update(await readFile(path.join(kit, 'kit.js'))).digest('hex') : undefined;
     })();
     return this.currentKit;
   }

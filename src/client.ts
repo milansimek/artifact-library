@@ -28,6 +28,8 @@ export interface Configuration {
   profiles?: Record<string, string>;
   /** Write tokens keyed by normalized server origin, so every profile keeps its own. */
   tokens?: Record<string, string>;
+  /** Turns the inbox on for this machine, and is who `artifact ask` and `artifact inbox send` reach by default: a user id on the server (USERS_FILE). */
+  user?: string;
 }
 
 export async function configuration(): Promise<Configuration> {
@@ -54,6 +56,13 @@ export async function setToken(server: string, token: string | undefined) {
   if (!Object.keys(tokens).length) delete next.tokens;
   await atomicJson(path.join(configDir(), 'config.json'), next);
   return { server: origin, token: token ? maskToken(token) : null };
+}
+/** The inbox user: setting it turns the inbox on for this machine, undefined removes it (off). */
+export async function setUser(user: string | undefined) {
+  if (user !== undefined && (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(user) || user.length > 64)) throw new ArtifactError('INVALID_USER', 'A user id is a lowercase slug, e.g. alice (see the server\'s USERS_FILE)');
+  const { user: _previous, ...config } = await configuration();
+  await atomicJson(path.join(configDir(), 'config.json'), user === undefined ? config : { ...config, user });
+  return { user: user ?? null };
 }
 export function maskToken(token: string) { return token.length <= 8 ? '••••' : '••••' + token.slice(-4); }
 export function normalizeServer(server: string) {

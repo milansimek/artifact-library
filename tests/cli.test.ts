@@ -357,6 +357,87 @@ test('CLI write tokens are saved per server, masked, checked by doctor, and arch
   assert.equal((await run(['archive', 'env'], 1)).error.code, 'AUTH_REQUIRED');
 });
 
+/** Connects an MCP client to `artifact mcp` with this environment; closed when the test ends. */
+async function mcpClient(t: test.TestContext, env: Record<string, string>) {
+  const { Client: McpClient } = await import('@modelcontextprotocol/sdk/client/index.js');
+  const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js');
+  const transport = new StdioClientTransport({
+    command: process.env.ARTIFACT_TEST_BINARY ?? process.execPath,
+    args: [...(process.env.ARTIFACT_TEST_BINARY ? [] : ['--import', 'tsx', 'src/cli.ts']), 'mcp'],
+    env, stderr: 'pipe'
+  });
+  const client = new McpClient({ name: 'test-agent', version: '1.0.0' });
+  await client.connect(transport);
+  t.after(() => client.close());
+  return client;
+}
+
+test('CLI ask is off until this machine sets a user, then reaches that user, says who asked, and names the next command', async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'artifact-ask-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const seedDir = path.join(root, 'seed'); // message pages are built from the kit of the seeded references
+  await mkdir(path.join(seedDir, 'ref-plan', 'files', 'kit'), { recursive: true });
+  await writeFile(path.join(seedDir, 'ref-plan', 'artifact.json'), JSON.stringify({ slug: 'ref-plan', title: 'Plan', description: 'A reference.' }));
+  await writeFile(path.join(seedDir, 'ref-plan', 'files', 'index.html'), '<title>Plan</title>');
+  await writeFile(path.join(seedDir, 'ref-plan', 'files', 'kit', 'kit.js'), '');
+  const { parseUsers } = await import('../src/identity.js');
+  const server = await listening(t, root, 'server', { seedDir, users: parseUsers({ users: [{ id: 'alice', name: 'Alice' }] }) });
+  const env: NodeJS.ProcessEnv = { ...process.env, ARTIFACT_CONFIG_DIR: path.join(root, 'config'), ARTIFACT_STATE_DIR: path.join(root, 'state'), ARTIFACT_SERVER_URL: server, CLAUDECODE: '', OPENCODE_SESSION_ID: '', ANTIGRAVITY_AGENT: '', AI_AGENT: 'opencode' };
+  delete env.ARTIFACT_TOKEN;
+  const run = runner(env);
+  const file = path.join(root, 'ask.json');
+  await writeFile(file, JSON.stringify({ title: 'Pick a database', brief: 'Postgres or SQLite?', need: 'Choose one.', questions: [{ id: 'db', title: 'Database', options: [{ id: 'pg', label: 'Postgres' }] }] }));
+  // The inbox is off until this machine sets a user: --to alone does not turn it on, and MCP lists no inbox tools.
+  assert.equal((await run(['ask', '--file', file], 1)).error.code, 'INBOX_OFF');
+  assert.equal((await run(['ask', '--file', file, '--to', 'alice'], 1)).error.code, 'INBOX_OFF');
+  assert.equal((await run(['inbox', 'send', 'ref-plan', '--need', 'Review it', '--to', 'alice'], 1)).error.code, 'INBOX_OFF');
+  assert.match(await run(['doctor'], 0, {}, false), /Inbox: off \(no user set/);
+  const off = await mcpClient(t, env as Record<string, string>);
+  assert.deepEqual((await off.listTools()).tools.map(tool => tool.name).filter(name => name.startsWith('inbox')), []);
+  assert.doesNotMatch(off.getInstructions() ?? '', /inbox/i);
+  await run(['config', 'set', 'user', 'alice']);
+  assert.equal((await run(['doctor'])).user, 'alice');
+  const on = await mcpClient(t, env as Record<string, string>);
+  assert.deepEqual((await on.listTools()).tools.map(tool => tool.name).filter(name => name.startsWith('inbox')).sort(), ['inbox_ask', 'inbox_done', 'inbox_reply', 'inbox_send']);
+  const text = await run(['ask', '--file', file], 0, {}, false);
+  const slug = /^Sent to alice: (msg-[a-z2-7]{12})$/m.exec(text)?.[1];
+  assert.ok(slug, text);
+  assert.match(text, new RegExp(`artifact wait ${slug}`));
+  const item = await run(['inbox', 'show', slug]);
+  assert.equal(item.from.agent, 'opencode');
+  assert.ok(item.from.project && !/[\\/]/.test(item.from.project), 'the project is a folder name, never a path');
+  assert.equal((await run(['inbox', 'done', slug])).state, 'done');
+  assert.equal((await run(['ask', '--file', file, '--to', 'carol'], 1)).error.code, 'UNKNOWN_USER');
+
+  // Images the brief shows travel with the message, read relative to the JSON file (or --dir for stdin).
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==', 'base64');
+  await mkdir(path.join(root, 'msg', 'shots'), { recursive: true });
+  await writeFile(path.join(root, 'msg', 'shots', 'flow.png'), pixel);
+  const rich = path.join(root, 'msg', 'rich.json');
+  await writeFile(rich, JSON.stringify({ kind: 'info', title: 'The new flow', brief: 'It now runs like this:\n\n![The flow](shots/flow.png)', need: 'Have a look.' }));
+  const sentRich = await run(['ask', '--file', rich]);
+  const image = await fetch(`${server}/artifacts/${sentRich.slug}/_versions/1/media/shots/flow.png`);
+  assert.equal(image.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), pixel);
+  const missingImage = await run(['ask', '--file', rich, '--dir', root], 1);
+  assert.equal(missingImage.error.code, 'IMAGE_NOT_FOUND');
+  assert.match(missingImage.error.message, /shows shots\/flow\.png/);
+  // MCP reads them from the folder it is given.
+  const viaMcp = await on.callTool({ name: 'inbox_ask', arguments: { kind: 'info', title: 'The new flow', brief: '![The flow](shots/flow.png)', need: 'Have a look.', dir: path.join(root, 'msg') } });
+  const mcpSlug = /(msg-[a-z2-7]{12})/.exec((viaMcp.content as { text: string }[])[0]!.text)?.[1];
+  assert.ok(mcpSlug, JSON.stringify(viaMcp));
+  assert.equal((await fetch(`${server}/artifacts/${mcpSlug}/_versions/1/media/shots/flow.png`)).status, 200);
+});
+
+test('the sender names the coding agent from its own variable before the generic AI_AGENT', async () => {
+  const { detectAgent } = await import('../src/operations.js');
+  assert.equal(detectAgent({ ANTIGRAVITY_AGENT: '1' }), 'Antigravity');
+  assert.equal(detectAgent({ ANTIGRAVITY_AGENT: '1', AI_AGENT: 'other_1' }), 'Antigravity');
+  assert.equal(detectAgent({ CLAUDECODE: '1', AI_AGENT: 'claude-code_2-1-0_agent' }), 'claude-code');
+  assert.equal(detectAgent({ AI_AGENT: 'opencode' }), 'opencode');
+  assert.equal(detectAgent({}), 'agent');
+});
+
 test('CLI checks advertised upload limits before uploading', async t => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'artifact-limits-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -390,11 +471,18 @@ test('CLI installs the skill for agents by preset', async t => {
   assert.equal((await run(['skill', 'install'], 1)).error.code, 'INVALID_ARGUMENTS');
   const custom = await run(['skill', 'install', '--agent', 'codex', '--overwrite'], 0, { CODEX_HOME: path.join(root, 'codex-home') });
   assert.equal(custom.directory, path.join(root, 'codex-home', 'skills', 'artifact-publishing'));
+  // The inbox skill only on request, beside the main one; the main skill never mentions the inbox.
+  assert.deepEqual(await readdir(path.join(home, '.claude/skills')), ['artifact-publishing']);
+  assert.doesNotMatch(skill, /inbox/i);
+  const skills = path.join(root, 'skills');
+  const both = await run(['skill', 'install', '--path', path.join(skills, 'artifact-publishing'), '--inbox']);
+  assert.deepEqual(both.installed.map((r: { skill: string; directory: string }) => [r.skill, r.directory]), [['artifact-publishing', path.join(skills, 'artifact-publishing')], ['artifact-inbox', path.join(skills, 'artifact-inbox')]]);
+  assert.match(await readFile(path.join(skills, 'artifact-inbox', 'SKILL.md'), 'utf8'), /^---\nname: artifact-inbox\n/);
+  await run(['skill', 'install', '--path', path.join(skills, 'artifact-publishing'), '--overwrite']);
+  assert.deepEqual((await readdir(skills)).sort(), ['artifact-inbox', 'artifact-publishing'], 'installing without --inbox leaves an earlier inbox skill alone');
 });
 
 test('MCP server exposes search, feedback, replies and publishing over stdio', async t => {
-  const { Client: McpClient } = await import('@modelcontextprotocol/sdk/client/index.js');
-  const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js');
   const root = await mkdtemp(path.join(os.tmpdir(), 'artifact-mcp-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const server = await listening(t, root, 'server');
@@ -406,14 +494,7 @@ test('MCP server exposes search, feedback, replies and publishing over stdio', a
   await run(['publish', reference, '--slug', 'ref-review', '--title', 'Reference review', '--description', 'A polished review']);
   await fetch(`${server}/api/v1/artifacts/ref-review/data/comments.general/items`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item: { text: 'Please add a summary' }, author: 'Milan' }) });
 
-  const transport = new StdioClientTransport({
-    command: process.env.ARTIFACT_TEST_BINARY ?? process.execPath,
-    args: [...(process.env.ARTIFACT_TEST_BINARY ? [] : ['--import', 'tsx', 'src/cli.ts']), 'mcp'],
-    env, stderr: 'pipe'
-  });
-  const client = new McpClient({ name: 'test-agent', version: '1.0.0' });
-  await client.connect(transport);
-  t.after(() => client.close());
+  const client = await mcpClient(t, env);
   const tools = (await client.listTools()).tools.map(tool => tool.name).sort();
   for (const name of ['archive', 'create_from_reference', 'data_append', 'data_get', 'data_set', 'data_update_item', 'download', 'feedback', 'info', 'lint', 'publish', 'recent', 'search', 'update', 'versions', 'wait_for_feedback']) assert.ok(tools.includes(name), name);
   const call = async (name: string, args: Record<string, unknown>) => {

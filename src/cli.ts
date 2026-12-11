@@ -4,11 +4,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createTwoFilesPatch } from 'diff';
 import { randomUUID } from 'node:crypto';
-import { Client, configuration, maskToken, readTracking, resolveToken, retryOperation, setServer, setToken, type ServerInfo } from './client.js';
+import { Client, configuration, maskToken, readTracking, resolveToken, retryOperation, setServer, setToken, setUser, type ServerInfo } from './client.js';
 import { localManifest } from './archive.js';
 import { APP_VERSION, API_VERSION, ArtifactError, compareFiles, resolveFile, type Artifact, type Publication, type Version } from './shared.js';
-import { AGENTS, agentSkillPath, installSkill, openBrowser, serverInit, type Agent } from './cli-tools.js';
-import { dataPath, duration, feedback, feedbackText, json, purgeArtifact, searchArtifacts, setArchived, shareArtifact, shareStatus, since, tagList, trackingOf, unshareArtifact, updateDirectory, waitForFeedback, type DataDoc } from './operations.js';
+import { AGENTS, agentSkillPath, installSkills, openBrowser, serverInit, skillTargets, type Agent } from './cli-tools.js';
+import { briefImages, dataPath, duration, feedback, feedbackText, inboxAsk, inboxDone, inboxReply, inboxSend, inboxShow, inboxUser, itemText, json, purgeArtifact, receiptText, recipient, searchArtifacts, sender, setArchived, shareArtifact, shareStatus, since, tagList, trackingOf, unshareArtifact, updateDirectory, waitForFeedback, type DataDoc } from './operations.js';
 import type { LintResult } from './lint.js';
 import { addProfile, listProfiles, useProfile, removeProfile, resolveServer } from './profiles.js';
 
@@ -42,18 +42,20 @@ function uploadOptions(command: Command) {
 }
 
 const config = program.command('config').description('CLI configuration');
-config.command('set').argument('<key>', 'server or token').argument('<value>').description('Set the default server, or the write token for the selected server (--profile/--server pick another)')
+config.command('set').argument('<key>', 'server, token or user').argument('<value>').description('Set the default server, the write token for the selected server (--profile/--server pick another), or the user id that turns the inbox on for this machine (artifact ask and artifact inbox send reach them by default)')
   .action(async (key, value, _options, command) => {
     if (key === 'server') { await setServer(value); output({ server: value }, command, `Server configured: ${value}`); return; }
-    if (key !== 'token') throw new ArtifactError('INVALID_CONFIG_KEY', 'Supported keys: server, token');
+    if (key === 'user') { output(await setUser(value), command, `Inbox on for this machine: artifact ask reaches ${value}`); return; }
+    if (key !== 'token') throw new ArtifactError('INVALID_CONFIG_KEY', 'Supported keys: server, token, user');
     const options = command.optsWithGlobals();
     const selected = await resolveServer({ server: options.server, profile: options.profile, environment: process.env.ARTIFACT_SERVER_URL });
     const result = await setToken(selected.server, value);
     output(result, command, `Token saved for ${result.server}`);
   });
-config.command('unset').argument('<key>', 'token').description('Remove the saved write token of the selected server')
+config.command('unset').argument('<key>', 'token or user').description('Remove the saved write token of the selected server, or the user (turns the inbox off for this machine)')
   .action(async (key, _options, command) => {
-    if (key !== 'token') throw new ArtifactError('INVALID_CONFIG_KEY', 'Only token can be unset');
+    if (key === 'user') { output(await setUser(undefined), command, 'Inbox off for this machine (no user set)'); return; }
+    if (key !== 'token') throw new ArtifactError('INVALID_CONFIG_KEY', 'Only token and user can be unset');
     const options = command.optsWithGlobals();
     const selected = await resolveServer({ server: options.server, profile: options.profile, environment: process.env.ARTIFACT_SERVER_URL });
     output(await setToken(selected.server, undefined), command, `Token removed for ${selected.server}`);
@@ -149,7 +151,9 @@ program.command('doctor').description('Check endpoint, server version, API compa
   let tokenAccepted: boolean | null = null;
   if (authRequired && api.token) tokenAccepted = (await api.request<{ authenticated: boolean }>('/api/v1/auth')).authenticated;
   const access = !authRequired ? 'open (no token required)' : !api.token ? 'read-only: this server requires a token to publish (artifact config set token <token>)' : tokenAccepted ? 'token accepted' : 'token rejected';
-  output({ cliVersion: APP_VERSION, platform: process.platform, architecture: process.arch, serverUrl: api.server, serverSource: api.source, profile: api.profile ?? null, ...server, compatible, tokenConfigured: Boolean(api.token), tokenAccepted },command,`${api.server}: reachable (from ${api.source})\nCLI ${APP_VERSION}; server ${server.version}; API ${server.apiVersion}\n${compatible?'Compatible':'Incompatible API'}; server previews ${server.previewsEnabled?'enabled':'disabled'}\nWrite access: ${access}`);
+  const user = (await configuration()).user ?? null, inbox = server.capabilities.includes('inbox');
+  const asks = !user ? 'off (no user set; artifact config set user <id> turns it on)' : inbox ? `on, artifact ask reaches ${user}` : `on for ${user}, but this server has no inbox (no USERS_FILE)`;
+  output({ cliVersion: APP_VERSION, platform: process.platform, architecture: process.arch, serverUrl: api.server, serverSource: api.source, profile: api.profile ?? null, ...server, compatible, tokenConfigured: Boolean(api.token), tokenAccepted, user },command,`${api.server}: reachable (from ${api.source})\nCLI ${APP_VERSION}; server ${server.version}; API ${server.apiVersion}\n${compatible?'Compatible':'Incompatible API'}; server previews ${server.previewsEnabled?'enabled':'disabled'}\nWrite access: ${access}\nInbox: ${asks}`);
   if (!compatible || tokenAccepted === false) process.exitCode=1;
 });
 const metadata = program.command('metadata').description('Edit catalog metadata without creating a snapshot');
@@ -190,22 +194,30 @@ function lintText(result: LintResult, saved: string[]) {
     '', `Page: ${s.words} words, ${s.chapters} chapters, ${s.paragraphs} paragraphs (longest ${s.longestParagraphWords} words), ${s.visuals} visuals (${s.tables} tables, ${s.diagrams} diagrams/charts, ${s.images} images), ${s.navLinks} navigation links`,
     ...(saved.length ? ['', 'Screenshots:', ...saved.map(f => '  ' + f)] : [])].join('\n');
 }
-program.command('skill').description('Install the bundled agent skill').command('install')
-  .option('--agent <agents>', `Install into the agent's skills folder: ${AGENTS.join(', ')} (comma-separated for several)`).option('--path <directory>', 'Install into this directory instead').option('--overwrite', 'Replace an existing installation')
+program.command('skill').description('Install the bundled agent skills').command('install').description('Install the artifact-publishing skill; with --inbox also the artifact-inbox skill beside it')
+  .option('--agent <agents>', `Install into the agent's skills folder: ${AGENTS.join(', ')} (comma-separated for several)`).option('--path <directory>', 'Install into this directory instead')
+  .option('--inbox', 'Also install the artifact-inbox skill, into the folder next to it (artifact-inbox); for machines whose agents may ask people through the inbox').option('--overwrite', 'Replace an existing installation')
   .action(async(options,command)=>{
     if (Boolean(options.agent) === Boolean(options.path)) throw new ArtifactError('INVALID_ARGUMENTS', `Use either --agent ${AGENTS.join('|')} or --path <directory>`);
     const targets = options.path ? [options.path] : String(options.agent).split(',').map(a => a.trim()).filter(Boolean).map(a => { if (!AGENTS.includes(a as Agent)) throw new ArtifactError('INVALID_AGENT', `Unknown agent ${a}; use ${AGENTS.join(', ')}`); return agentSkillPath(a as Agent); });
-    const results = []; for (const target of targets) results.push(await installSkill(target, options.overwrite));
-    output(results.length === 1 ? results[0] : { installed: results }, command, results.map(r => `Installed agent skill ${APP_VERSION} to ${r.directory}`).join('\n'));
+    const results = await installSkills(targets.flatMap(target => skillTargets(target, Boolean(options.inbox))), Boolean(options.overwrite));
+    output(results.length === 1 ? results[0] : { installed: results }, command, results.map(r => `Installed agent skill ${r.skill} ${APP_VERSION} to ${r.directory}`).join('\n'));
   });
 program.command('mcp').description('Run an MCP server on stdio so agents can search, publish, read feedback and reply (uses the selected server and token)')
   .action(async (_options, command) => {
     const { runMcp } = await import('./mcp.js');
     await runMcp(await client(command));
   });
-program.command('server').description('Generate a minimal image-based deployment').command('init').option('--directory <directory>','Deployment directory','./artifact-server')
+const server = program.command('server').description('Run your own server: deployment and keys');
+server.command('init').description('Generate a minimal image-based deployment').option('--directory <directory>','Deployment directory','./artifact-server')
   .option('--port <port>').option('--public-url <url>').option('--image <image>')
   .action(async(options,command)=>{const result=await serverInit(options);output(result,command,`Deployment configured in ${result.directory}\nPublic URL: ${result.publicUrl}\nRun there: docker compose up -d\nImage: ${result.image}`);});
+server.command('vapid-keys').description('Generate a Web Push key pair for PUSH_VAPID_PUBLIC_KEY and PUSH_VAPID_PRIVATE_KEY')
+  .action(async (_options, command) => {
+    const { vapidKeys } = await import('./push.js');
+    const keys = vapidKeys();
+    output(keys, command, `PUSH_VAPID_PUBLIC_KEY=${keys.publicKey}\nPUSH_VAPID_PRIVATE_KEY=${keys.privateKey}`);
+  });
 program.command('revisions').argument('<slug>').action(async (slug, _options, command) => {
   const api = await client(command);
   await api.info(slug);
@@ -347,6 +359,39 @@ program.command('wait').argument('<slug>').description('Wait until readers send 
     }
     output(result, command, `${feedbackText(slug, result.documents)}\n\nReply where each person wrote (artifact data append), then wait for more: ${again}`);
   });
+
+/* Inbox: ask a person (a user id on the server) and follow up. The answers are the artifact's saved data: artifact wait <slug>.
+   Off unless this machine opted in with artifact config set user <id>: every inbox command refuses before reaching the server. */
+const inboxClient = async (command: Command) => { await inboxUser(); return client(command); };
+const agentOption = (command: Command) => command.option('--agent <name>', 'Who is asking (default: the coding agent running this command)');
+const toOption = (command: Command) => command.option('--to <id>', 'Recipient: a user id on the server (default: the configured user; the inbox stays off without one)');
+agentOption(toOption(program.command('ask').description('Ask a person through their inbox: the server builds a page with your questions; then wait with artifact wait <slug> (needs the inbox on: artifact config set user <id>)')
+  .requiredOption('--file <path>', 'JSON {title, brief, need, questions, attach?, key?, expires?, closesAfter?, kind?}, or - for stdin; the brief is Markdown')
+  .option('--dir <path>', 'Folder the brief\'s image paths are relative to (default: the folder of --file; for stdin, the current folder)')))
+  .action(async (options, command) => {
+    const input = await jsonInput({ file: options.file }, 'file');
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ArtifactError('INVALID_JSON', '--file must hold a JSON object');
+    const message = input as Record<string, unknown>;
+    const images = await briefImages(message.brief, options.dir ?? (options.file === '-' ? process.cwd() : path.dirname(path.resolve(options.file))));
+    const receipt = await inboxAsk(await inboxClient(command), { ...message, images, to: await recipient(options.to ?? message.to), from: await sender(options.agent) });
+    output(receipt, command, receiptText(receipt));
+  });
+const inbox = program.command('inbox').description('Put an artifact in a person\'s inbox for review, reply on inbox items and close them (off unless this machine set artifact config set user <id>)');
+agentOption(toOption(inbox.command('send').argument('<slug>').description('Ask a person to review an artifact: it lands in their inbox')
+  .requiredOption('--need <text>', 'What you need from them, e.g. "Approve the plan or say what to change"').option('--key <key>', 'Update the open item with this key instead of adding another')))
+  .action(async (slug, options, command) => {
+    const receipt = await inboxSend(await inboxClient(command), { to: await recipient(options.to), slug, need: options.need, key: options.key, from: await sender(options.agent) });
+    output(receipt, command, receiptText(receipt, true));
+  });
+agentOption(inbox.command('reply').argument('<id>', 'Inbox item id (msg-… or rev-…)').argument('<text>').description('Write in an inbox item\'s thread'))
+  .action(async (id, text, options, command) => {
+    const result = await inboxReply(await inboxClient(command), id, text, await sender(options.agent));
+    output(result, command, `Replied on ${id} (for ${result.item.to})`);
+  });
+inbox.command('done').argument('<id>', 'Inbox item id').description('Mark an inbox item done: it leaves the person\'s open items')
+  .action(async (id, _options, command) => { const item = await inboxDone(await inboxClient(command), id); output(item, command, `Marked ${id} done (for ${item.to})`); });
+inbox.command('show').argument('<id>', 'Inbox item id').description('Show an inbox item: its state, what it needs and its thread')
+  .action(async (id, _options, command) => { const item = await inboxShow(await inboxClient(command), id); output(item, command, itemText(item)); });
 
 function globalOptions(parent: Command) {
   for (const command of parent.commands) {

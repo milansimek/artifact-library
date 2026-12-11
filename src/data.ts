@@ -12,7 +12,7 @@ import type { Storage } from './storage.js';
 
 export interface DataItem { id: string; author?: string; role: 'human' | 'agent'; createdAt: string; updatedAt?: string; [field: string]: unknown }
 export interface DataDocument { key: string; value: unknown; revision: number; createdAt: string; updatedAt: string; author?: string; role: 'human' | 'agent'; held?: true }
-/** hold: the reader turned instant sync off, so this change waits for their "Send to agent". */
+/** hold: the change waits for the reader's "Send to agent" (instant sync off, or saved from the inbox screen). */
 export interface Writer { author?: string; role?: string; hold?: boolean }
 export interface ListOptions { prefix?: string; since?: string; role?: 'human' | 'agent' }
 type Change = { slug: string; key: string; role: 'human' | 'agent' };

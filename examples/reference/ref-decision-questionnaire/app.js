@@ -61,9 +61,9 @@ document.addEventListener("kit:ready", () => {
   }
 
   /* ---------- Hero ---------- */
-  const total = Q.questions.length;
+  const total = Q.questions.length, decisions = Q.questions.filter((q) => q.type !== "text").length;
   $("#h-project").textContent = Q.meta.project;
-  $("#h-count").textContent = WORDS[total] || total;
+  $("#h-count").textContent = WORDS[decisions] || decisions;
   $("#h-intro").textContent = Q.meta.intro;
   $("#h-facts").innerHTML = [["Asked by", esc(Q.meta.agent)], ["Asked on", esc(new Date(Q.meta.asked).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }))], ["Status", esc(Q.meta.release)]]
     .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");

@@ -30,11 +30,13 @@
   Saved data
     answer.<questionId>  { questionId, question, choice, choiceLabel, recommended,
                            recommendedLabel, followsRecommendation, note }
+                         { questionId, question, type: "text", text }   (open question)
     state.submitted      { at, author, answered, total, unanswered, followsRecommendations }
 
   Common edits
     New question       add an object to QUESTIONNAIRE.questions in data.js with
                        self-contained details[], evidence, recommended, why and options[].
+    Open question      { id, title, type: "text", context, placeholder }: a text box, no options.
     Change the default set `recommended` to an option id.
     A picture          give the option image: "shots/x.webp" (or {src, w, h, alt}),
                        code: "…" (lang: "ts" colours it), html: "<svg…>", or a sketch.
@@ -50,7 +52,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Questions before v0.5</title>
-<meta name="description" content="A decision questionnaire: six self-contained questions an agent needs answered before planning the next release, with structured context, evidence, trade-offs and saved answers.">
+<meta name="description" content="A decision questionnaire: six self-contained questions and an open one an agent needs answered before planning the next release, with structured context, evidence, trade-offs and saved answers.">
 <link rel="stylesheet" href="kit/kit.css">
 <link rel="stylesheet" href="style.css">
 <script src="kit/kit.js" defer></script>
