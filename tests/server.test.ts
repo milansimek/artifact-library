@@ -143,3 +143,15 @@ test('large HTML and binary files stream, including notification injection acros
   const range = await app.inject({ url: '/artifacts/large/_versions/1/video.mp4', headers: { range: 'bytes=1048576-1048585' } });
   assert.deepEqual(range.rawPayload, Buffer.alloc(10, 17));
 });
+
+test('each release loads the library page\'s styles and scripts at new addresses, so no cache serves an older copy', async t => {
+  const { app } = await fixture(t);
+  const { version } = (await app.inject('/api/v1/server')).json();
+  const page = (await app.inject('/')).body;
+  const assets = [...page.matchAll(/(?:href|src)="(\/_artifact\/[^"]+\.(?:css|js)[^"]*)"/g)].map(match => match[1]);
+  assert.ok(assets.length >= 3, page);
+  for (const asset of assets) {
+    assert.ok(asset.endsWith(`?v=${version}`), asset);
+    assert.equal((await app.inject(asset)).statusCode, 200, asset);
+  }
+});

@@ -4,16 +4,17 @@
    (answer.<id>, then state.submitted on Send). Saves made here are held until Send (see `hold` in app.ts). */
 import { pushHtml } from './push.js';
 import { appHead, installHtml } from './pwa.js';
+import { APP_VERSION } from './shared.js';
 
 const head = (title: string) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>${title}</title>${appHead('#fdfdfe', '#090a0c')}`;
 
 export const inboxHtml = `<!doctype html><html lang="en"><head>${head('Inbox · Artifact Library')}
-<link rel="stylesheet" href="/_artifact/kit/kit.css"><link rel="stylesheet" href="/_artifact/inbox.css"><link rel="stylesheet" href="/_artifact/kit/themes/porcelain/porcelain.css">
-<script src="/_artifact/kit/kit.js" defer></script><script src="/_artifact/kit/kit-data.js" defer></script><script src="/_artifact/inbox.js" defer></script><script src="/_artifact/push.js" defer></script>
+<link rel="stylesheet" href="/_artifact/kit/kit.css?v=${APP_VERSION}"><link rel="stylesheet" href="/_artifact/inbox.css?v=${APP_VERSION}"><link rel="stylesheet" href="/_artifact/kit/themes/porcelain/porcelain.css?v=${APP_VERSION}">
+<script src="/_artifact/kit/kit.js?v=${APP_VERSION}" defer></script><script src="/_artifact/kit/kit-data.js?v=${APP_VERSION}" defer></script><script src="/_artifact/inbox.js?v=${APP_VERSION}" defer></script><script src="/_artifact/push.js?v=${APP_VERSION}" defer></script>
 </head><body>
 <div class="ib-app">
 <header class="topbar ib-top">
-<a class="brand" href="/" aria-label="Artifact Library home"><img src="/_artifact/icon.svg" alt="" width="28" height="28"><span>Artifact Library</span></a>
+<a class="brand" href="/" aria-label="Artifact Library home"><img src="/_artifact/icon.svg?v=${APP_VERSION}" alt="" width="28" height="28"><span>Artifact Library</span></a>
 <nav class="topnav ib-tabs" aria-label="Sections"><a href="/">Library</a><a href="/inbox" aria-current="page">Inbox<b class="ib-count" data-count hidden></b></a></nav>
 <span class="spacer"></span>
 <label class="ib-search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.4 10.4 3.2 3.2"/></svg><input type="search" placeholder="Search messages" aria-label="Search messages" data-search><kbd>/</kbd></label>
@@ -46,10 +47,10 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 export function pickerPage(users: { id: string; name: string }[], current?: { id: string }) {
   const people = users.map(user => `<li><button type="button" class="ib-pick-btn" data-person="${escape(user.id)}"${current?.id === user.id ? ' aria-current="true"' : ''}><span class="ib-person" aria-hidden="true">${escape(initials(user.name))}</span><b>${escape(user.name)}</b>${current?.id === user.id ? '<small>You now</small>' : ''}</button></li>`).join('');
   return `<!doctype html><html lang="en"><head>${head('Who are you? · Artifact Library')}
-<link rel="stylesheet" href="/_artifact/kit/kit.css"><link rel="stylesheet" href="/_artifact/inbox.css"><link rel="stylesheet" href="/_artifact/kit/themes/porcelain/porcelain.css">
-<script src="/_artifact/kit/kit.js" defer></script>
+<link rel="stylesheet" href="/_artifact/kit/kit.css?v=${APP_VERSION}"><link rel="stylesheet" href="/_artifact/inbox.css?v=${APP_VERSION}"><link rel="stylesheet" href="/_artifact/kit/themes/porcelain/porcelain.css?v=${APP_VERSION}">
+<script src="/_artifact/kit/kit.js?v=${APP_VERSION}" defer></script>
 </head><body class="ib-pick-page"><main class="ib-pick">
-<a class="ib-pick-logo" href="/" aria-label="Artifact Library home"><img src="/_artifact/icon.svg" alt="" width="40" height="40"></a>
+<a class="ib-pick-logo" href="/" aria-label="Artifact Library home"><img src="/_artifact/icon.svg?v=${APP_VERSION}" alt="" width="40" height="40"></a>
 <h1>Who are you?</h1>
 <p>Pick yourself to see what coding agents asked you. This browser remembers the choice.</p>
 <ul class="ib-pick-list" aria-label="People">${people}</ul>

@@ -4,6 +4,11 @@ All notable changes to Artifact Library. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.21.2] - 2026-12-11
+
+### Fixed
+- **No stale styles or scripts after an upgrade.** The library, inbox, 404 pages and the artifact toolbar load `/_artifact/` styles, scripts and icons with `?v=<version>`, so a browser or a proxy that keeps them for a long time (some CDNs override `no-cache` on `.css`/`.js`) fetches the new ones after each release instead of mixing a new page with old styles.
+
 ## [0.21.1] - 2026-12-11
 
 ### Changed

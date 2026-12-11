@@ -2,11 +2,12 @@
  * which registers the worker on every library and inbox visit, offers "Install app" and keeps the browser's bar
  * color with the page's theme. The library and the inbox put appHead in their <head> and installHtml in their top bar. */
 import type { FastifyInstance } from 'fastify';
+import { APP_VERSION } from './shared.js';
 
 /** Icons, the manifest, the bar color for light and dark (pwa.js keeps it with the page), the Home Screen name and
  *  pwa.js. crossorigin="use-credentials": browsers fetch a manifest without cookies unless told otherwise, so a server
  *  behind an access proxy that needs cookies would answer it with its login page and the app could not be installed. */
-export const appHead = (light: string, dark: string) => `<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/_artifact/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/_artifact/apple-touch-icon.png"><link rel="manifest" href="/_artifact/manifest.webmanifest" crossorigin="use-credentials"><meta name="theme-color" content="${light}" media="(prefers-color-scheme: light)"><meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-title" content="Artifacts"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/_artifact/pwa.js" defer></script>`;
+export const appHead = (light: string, dark: string) => `<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/_artifact/icon.svg?v=${APP_VERSION}" type="image/svg+xml"><link rel="apple-touch-icon" href="/_artifact/apple-touch-icon.png?v=${APP_VERSION}"><link rel="manifest" href="/_artifact/manifest.webmanifest?v=${APP_VERSION}" crossorigin="use-credentials"><meta name="theme-color" content="${light}" media="(prefers-color-scheme: light)"><meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-title" content="Artifacts"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/_artifact/pwa.js?v=${APP_VERSION}" defer></script>`;
 
 /** "Install app" for the top bars, driven by pwa.js: shown while the browser offers installing (Chrome, Edge, Android)
  *  or on iPhone and iPad, where it opens a hint (Share, then Add to Home Screen); hidden in the installed app. Each page

@@ -4,7 +4,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { contentType, lookup } from 'mime-types';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { ArtifactError, encodePath, hash, resolveFile } from './shared.js';
+import { APP_VERSION, ArtifactError, encodePath, hash, resolveFile } from './shared.js';
 import { missing } from './fs.js';
 import type { Storage } from './storage.js';
 
@@ -44,7 +44,7 @@ export async function serveFile(storage: Storage, slug: string, number: number, 
   if (!original && mime === 'text/html') reply.header('Vary', 'X-Artifact-Render-Mode');
   if (share) reply.header('X-Robots-Tag', 'noindex, nofollow').header('Referrer-Policy', 'no-referrer');
   if (!original && !preview && !share && mime === 'text/html' && version.notice) {
-    const tag = `<script src="/_artifact/notice.js" data-slug="${escapeAttribute(slug)}" data-version="${number}" data-path="${escapeAttribute(encodePath(relative))}"></script>`;
+    const tag = `<script src="/_artifact/notice.js?v=${APP_VERSION}" data-slug="${escapeAttribute(slug)}" data-version="${number}" data-path="${escapeAttribute(encodePath(relative))}"></script>`;
     const tagBytes = Buffer.from(tag);
     injectionLength = tagBytes.length;
     etag = '"' + hash(record.sha256 + tag + ':injection-v1') + '"';
