@@ -455,7 +455,7 @@ window.TOUR = {
     { m: "POST", p: "/api/v1/artifacts/:slug/data/:key/items", d: "Append to a thread; the server sets id, time and role", g: "Data" },
     { m: "PATCH", p: "/api/v1/artifacts/:slug/data/:key/items/:id", d: "Merge fields into one item, e.g. resolved", g: "Data" },
     { m: "GET", p: "/", d: "Library homepage (src/library.ts)", g: "Pages" },
-    { m: "GET", p: "/favicon.ico · /_artifact/icon.svg · logo.svg · app-icon.png", d: "Brand assets, cached for a day", g: "Pages" },
+    { m: "GET", p: "/favicon.ico · /_artifact/icon.svg · logo.svg · icon-*.png", d: "Brand assets, cached for a day", g: "Pages" },
     { m: "GET", p: "/_artifact/library.css · library.js", d: "Library assets, no-cache", g: "Pages" },
     { m: "GET", p: "/_artifact/notice.js", d: "Toolbar script injected into artifact HTML", g: "Pages" },
     { m: "GET", p: "/artifacts/:slug", d: "Redirect to /artifacts/:slug/ (also HEAD)", g: "Pages" },

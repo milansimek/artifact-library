@@ -228,6 +228,28 @@ test('a review points at an existing artifact; threads tell the person from the 
   assert.equal((await app.inject('/api/v1/artifacts/release-plan/data/state.inbox')).json().value.item, id);
 });
 
+test('the sender\'s session travels with the message and the agent\'s replies, trimmed like the other sender fields', async t => {
+  const app = await start(t);
+  const label = '  Fix the login form ' + 'x'.repeat(100);
+  const sent = await send(app, ask({ from: { agent: 'claude-code', machine: 'devbox', project: 'shop', session: label } }));
+  assert.equal(sent.statusCode, 201, sent.body);
+  const { id, slug } = sent.json();
+  const session = label.trim().slice(0, 80);
+  const listed = (await app.inject({ url: '/api/v1/inbox', headers: alice })).json().items[0];
+  assert.deepEqual(listed.from, { agent: 'claude-code', machine: 'devbox', project: 'shop', session });
+  assert.equal((await app.inject(`/api/v1/inbox/items/${id}`)).json().from.session, session);
+  assert.match((await app.inject(`/artifacts/${slug}/_versions/1/index.html`)).body, /from claude-code \(Fix the login form x+\) on devbox in shop/);
+
+  const replied = (await app.inject({ method: 'POST', url: `/api/v1/inbox/items/${id}/thread`, payload: { text: 'Changed it.', from: { agent: 'claude-code', session: 'Login form' } } })).json();
+  assert.deepEqual([replied.entry.author, replied.entry.session], ['claude-code', 'Login form']);
+  // A blank session is none; a session that is not text is refused.
+  const blank = (await send(app, ask({ from: { agent: 'claude-code', session: '  ' } }))).json();
+  assert.equal((await app.inject(`/api/v1/inbox/items/${blank.id}`)).json().from.session, undefined);
+  const wrong = await send(app, ask({ from: { agent: 'claude-code', session: 7 } }));
+  assert.equal(wrong.statusCode, 400);
+  assert.match(wrong.json().error.message, /from\.session must be text/);
+});
+
 test('inbox changes from another site are refused; same-origin pages and the CLI pass', async t => {
   const app = await start(t);
   const { id } = (await send(app, ask())).json();

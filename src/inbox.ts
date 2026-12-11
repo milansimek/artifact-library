@@ -19,8 +19,9 @@ import { escapeHtml as escape, IMAGE_LIMITS, IMAGE_TYPES, renderBrief, renderInl
 export type ItemKind = 'question' | 'review' | 'info';
 export type ItemState = 'needs-you' | 'waiting' | 'done' | 'expired';
 export const ITEM_STATES: ItemState[] = ['needs-you', 'waiting', 'done', 'expired'];
-export interface Sender { agent: string; machine?: string; project?: string }
-export interface ThreadEntry { id: string; role: 'agent' | 'human'; author: string; text: string; at: string }
+/** session: which of the agent's sessions sent it (a Claude Code session name, or a label the agent gives). */
+export interface Sender { agent: string; machine?: string; project?: string; session?: string }
+export interface ThreadEntry { id: string; role: 'agent' | 'human'; author: string; session?: string; text: string; at: string }
 export interface InboxItem {
   id: string; kind: ItemKind; to: string; key?: string; slug: string; title: string; need: string; from: Sender;
   /** Messages: the brief and the questions block spec, as sent (the inbox screen renders them with the kit). */
@@ -108,8 +109,8 @@ export function sender(value: unknown): Sender {
     if (typeof given !== 'string') throw invalid(`from.${name} must be text`);
     return given.trim().slice(0, 80) || undefined;
   };
-  const machine = field('machine'), project = field('project');
-  return { agent: field('agent') ?? 'agent', ...(machine ? { machine } : {}), ...(project ? { project } : {}) };
+  const machine = field('machine'), project = field('project'), session = field('session');
+  return { agent: field('agent') ?? 'agent', ...(machine ? { machine } : {}), ...(project ? { project } : {}), ...(session ? { session } : {}) };
 }
 
 /** Saved-data keys the inbox writes on an item's artifact when the person (never an agent) acts in the inbox, so
@@ -292,13 +293,13 @@ export class Inbox {
 
   /** Add to an item's thread. An agent's reply counts as its latest change (the item needs the person again); the
    *  person's reply is also saved on the item's artifact (INBOX_KEYS.reply), which wakes the agent's `artifact wait`. */
-  async reply(id: string, body: unknown, writer: { role: 'agent' | 'human'; author: string }) {
+  async reply(id: string, body: unknown, writer: { role: 'agent' | 'human'; author: string; session?: string }) {
     const message = text(object(body, 'The request').text, 'text', LIMITS.reply);
     return this.storage.locked('inbox-item:' + id, async () => {
       const item = await this.get(id);
       if (item.thread.length >= LIMITS.thread) throw new ArtifactError('THREAD_FULL', `A thread holds at most ${LIMITS.thread} messages`, 413);
       const now = new Date().toISOString();
-      const entry: ThreadEntry = { id: randomBytes(6).toString('hex'), role: writer.role, author: writer.author, text: message, at: now };
+      const entry: ThreadEntry = { id: randomBytes(6).toString('hex'), role: writer.role, author: writer.author, ...(writer.session ? { session: writer.session } : {}), text: message, at: now };
       const next = { ...item, thread: [...item.thread, entry], ...(writer.role === 'agent' ? { updatedAt: now } : {}) };
       if (writer.role === 'human') await this.data.append(item.slug, INBOX_KEYS.reply, { text: message, item: id }, writer);
       await atomicJson(this.file(id), next);
@@ -327,7 +328,7 @@ export class Inbox {
 /* The message page: the kit's page frame with the brief, what the agent needs, attachments and the kit's questions block. */
 function messagePage(page: { title: string; briefHtml: string; need: string; questions: unknown[]; from: Sender; to: User; attached: Artifact[]; expires?: string }) {
   const { title, briefHtml, need, questions, from, to, attached, expires } = page;
-  const origin = [from.agent, from.machine && `on ${from.machine}`, from.project && `in ${from.project}`].filter(Boolean).join(' ');
+  const origin = [from.agent, from.session && `(${from.session})`, from.machine && `on ${from.machine}`, from.project && `in ${from.project}`].filter(Boolean).join(' ');
   const by = expires ? ` · Answer by ${expires.replace('T', ' ').slice(0, 16)} UTC` : '';
   const sections = [
     `<section class="wrap section" id="brief" data-toc-label="Brief">\n<h2 class="h2 stitch">Brief</h2>\n<div class="msg-brief">\n${briefHtml}\n</div>\n</section>`,

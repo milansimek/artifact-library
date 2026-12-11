@@ -1,6 +1,6 @@
 {
   "name": "@milansimek/artifact-library",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "description": "Self-hosted library for HTML artifacts made by people and AI agents: stable links, immutable versions, server-side previews and on-page feedback agents can read.",
   "keywords": [
     "artifacts",

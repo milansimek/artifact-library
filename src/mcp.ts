@@ -116,20 +116,21 @@ export function createMcpServer(api: Client, user?: string) {
   if (user) {
     const to = z.string().optional().describe('Recipient: a user id on the server; default: the configured user (artifact config set user <id>)');
     const agent = z.string().optional().describe('Who is asking; defaults to the agent name');
-    const from = async (given?: string) => sender(given ?? server.server.getClientVersion()?.name);
+    const session = z.string().optional().describe('Which session is asking, so the person tells sessions apart: a 2-5 word label of the current task (default: the Claude Code session name, if any)');
+    const from = async (a: { agent?: string; session?: string }) => sender(a.agent ?? server.server.getClientVersion()?.name, a.session);
     const inboxKey = z.string().optional().describe('Reuse it to update the open item (same page, answers kept) instead of adding another');
     tool('inbox_ask', 'Ask a person through their inbox. The server builds a page in their inbox with the brief, what you need and the questions, then you wait for the answer with wait_for_feedback on the returned slug. One message per decision, self-contained.',
       { to, title: z.string().describe('What the decision is about'), brief: z.string().describe('Self-contained Markdown: what happened, why it matters, the options. Headings, lists, tables, ```mermaid diagrams, ```chart blocks (an ECharts option as JSON) and images ![caption](shots/a.png) read from dir'),
         need: z.string().describe('What I need from you, in one sentence'), questions: z.array(z.record(z.string(), z.any())).optional().describe('The kit questions block spec: [{id, title, context, recommended, why, options: [{id, label, summary, pros, cons}]}]'),
         attach: z.array(z.string()).optional().describe('Slugs of artifacts to link'), key: inboxKey, expires: z.string().optional().describe('ISO date or duration such as 3d: after it the item counts as expired'),
-        closes_after: z.string().optional().describe('Info messages: done after this ISO date or duration'), kind: z.enum(['question', 'info']).optional().describe('question (default) or info (no questions)'), agent,
+        closes_after: z.string().optional().describe('Info messages: done after this ISO date or duration'), kind: z.enum(['question', 'info']).optional().describe('question (default) or info (no questions)'), agent, session,
         dir: z.string().optional().describe('Absolute folder the brief\'s relative image paths are read from (default: this server\'s working folder)') },
-      async a => receiptText(await inboxAsk(api, { to: await recipient(a.to), title: a.title, brief: a.brief, images: await briefImages(a.brief, a.dir ?? process.cwd()), need: a.need, questions: a.questions, attach: a.attach, key: a.key, expires: a.expires, closesAfter: a.closes_after, kind: a.kind, from: await from(a.agent) })));
+      async a => { const sent = await from(a); return receiptText(await inboxAsk(api, { to: await recipient(a.to), title: a.title, brief: a.brief, images: await briefImages(a.brief, a.dir ?? process.cwd()), need: a.need, questions: a.questions, attach: a.attach, key: a.key, expires: a.expires, closesAfter: a.closes_after, kind: a.kind, from: sent }), sent); });
     tool('inbox_send', 'Put an existing artifact in a person\'s inbox for review, saying what you need from them. Wait for their verdicts and comments with wait_for_feedback on the slug.',
-      { slug, need: z.string().describe('What I need from you, e.g. "Approve the plan or say what to change"'), to, key: inboxKey, agent },
-      async a => receiptText(await inboxSend(api, { to: await recipient(a.to), slug: a.slug, need: a.need, key: a.key, from: await from(a.agent) }), true));
-    tool('inbox_reply', 'Write in an inbox item\'s thread (item id msg-… or rev-…).', { id: z.string().describe('Inbox item id'), text: z.string(), agent },
-      async a => inboxReply(api, a.id, a.text, await from(a.agent)));
+      { slug, need: z.string().describe('What I need from you, e.g. "Approve the plan or say what to change"'), to, key: inboxKey, agent, session },
+      async a => { const sent = await from(a); return receiptText(await inboxSend(api, { to: await recipient(a.to), slug: a.slug, need: a.need, key: a.key, from: sent }), sent, true); });
+    tool('inbox_reply', 'Write in an inbox item\'s thread (item id msg-… or rev-…).', { id: z.string().describe('Inbox item id'), text: z.string(), agent, session },
+      async a => inboxReply(api, a.id, a.text, await from(a)));
     tool('inbox_done', 'Mark an inbox item done: it leaves the person\'s open items.', { id: z.string().describe('Inbox item id') },
       async a => inboxDone(api, a.id));
     server.registerResource('skill-artifact-inbox', 'artifact://skill/artifact-inbox/SKILL.md', { title: 'Agent skill: artifact-inbox', mimeType: 'text/markdown' },

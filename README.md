@@ -111,6 +111,7 @@ Then ask your agent for a plan, a review or a report "as an artifact". Open <htt
 - **Tags.** Publish with `--tag sales,plan` (or set them later with `artifact metadata set`); the library shows every tag with its count and filters by it, and `artifact list --tag sales` does the same in the terminal. The built-in references carry `reference`, so they are one click away or out of the way.
 - **Share links for people outside.** `artifact share <slug>`, or *Create share link* in the toolbar menu, makes a `/share/<random token>/` link to the latest version: no toolbar, no access to your team's answers and comments, kept out of search engines. Put your login in front of everything except `/share/` (and set `SHARE_BASE_URL` to the public hostname); `artifact unshare` cuts the link off.
 - **Version toolbar** on every page: a link back to the library, versions with their dates and messages, stable and snapshot links, download, and a quiet "new version available" notice instead of surprise reloads. Readers can collapse it; pages can ask how much space it takes or hide it for full-screen views ([API](docs/api.md)).
+- **Installs as an app** on phones and desktops: **Install app** in the library and inbox header (on iPhone and iPad: Share → Add to Home Screen) gives a home-screen app with its own window and an icon badge with what needs you. The library and the inbox follow the system's light or dark mode, or the one you pick with the theme button.
 
 ### Feedback on the page, read by the agent
 
@@ -307,7 +308,7 @@ More in [docs/agents.md](docs/agents.md).
 | `SEED` | on | Seed the reference collection and agent guide (`false` turns it off) |
 | `LIBS_DIR` | `libs/dist/` in the image | Browser libraries served at `/_artifact/libs/` (diagrams, code colouring) |
 | `USERS_FILE` | unset | The people agents can ask, each with an inbox; every browser picks who it is ([setup](docs/deployment.md#people-and-the-inbox)) |
-| `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, `PUSH_SUBJECT` | unset | Web Push notifications to people's devices; keys from `artifact server vapid-keys`; iPhone needs the library on the Home Screen ([setup](docs/deployment.md#notifications)) |
+| `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, `PUSH_SUBJECT` | unset | Web Push notifications to people's devices; keys from `artifact server vapid-keys`; on iPhone and iPad they reach the installed app ([setup](docs/deployment.md#notifications)) |
 
 `DATA_DIR`, `PORT`, `HOST`, `LOG_LEVEL`, `SEED_DIR` and the Compose-only settings, plus Compose file, reverse proxy and Tailscale examples, backups and upgrades: [docs/deployment.md](docs/deployment.md).
 

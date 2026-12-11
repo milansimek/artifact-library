@@ -152,6 +152,8 @@ li+li{margin-top:.25em}
 .stack{display:grid;gap:var(--gap,16px)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gap,10px)}
 .spacer{flex:1}
+/* .hide-sm: leave this out on phones (top bar extras such as the save status or a Collection link). */
+@media (max-width:560px){.hide-sm{display:none!important}}
 .grid{display:grid;gap:var(--gap,16px)}
 .cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}

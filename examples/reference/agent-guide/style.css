@@ -1,5 +1,4 @@
 /* Agent guide — page styles (kit tokens only). */
-@media (max-width:560px){.hide-sm{display:none!important}}
 .main{--main-max:1080px}
 .intro{padding:12px 0 8px}
 .intro .display{font-size:clamp(34px,4.6vw,60px);margin-top:12px}

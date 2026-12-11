@@ -1,5 +1,4 @@
 /* ref-scope-slicer — page styles. Kit tokens only; areas use chart slots --s1…--s4. */
-@media (max-width:560px){.hide-sm{display:none!important}}
 @media (max-width:900px){.hide-md{display:none!important}}
 .hero-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .block{margin-top:clamp(40px,5vw,60px);scroll-margin-top:calc(var(--bar) + 16px)}

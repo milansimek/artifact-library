@@ -6,8 +6,8 @@ Artifact Library is one container with a data volume. It needs no database and r
 
 | Image | Size | Notes |
 |---|---|---|
-| `ghcr.io/milansimek/artifact-library:0.20.1` (`:0.20`, `:latest`) | ~1.3 GB | Includes Chromium for server-side preview images |
-| `ghcr.io/milansimek/artifact-library:0.20.1-slim` (`:slim`) | ~290 MB | No Chromium; previews off, the library shows placeholders |
+| `ghcr.io/milansimek/artifact-library:0.21.0` (`:0.20`, `:latest`) | ~1.3 GB | Includes Chromium for server-side preview images |
+| `ghcr.io/milansimek/artifact-library:0.21.0-slim` (`:slim`) | ~290 MB | No Chromium; previews off, the library shows placeholders |
 
 Both are built for `linux/amd64` and `linux/arm64`.
 
@@ -15,7 +15,7 @@ Both are built for `linux/amd64` and `linux/arm64`.
 
 ```bash
 docker run -d --name artifacts -p 3000:3000 -v artifact-data:/data \
-  -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/milansimek/artifact-library:0.20.1
+  -e PUBLIC_BASE_URL=http://localhost:3000 ghcr.io/milansimek/artifact-library:0.21.0
 ```
 
 Open <http://localhost:3000>. A new server seeds the agent guide, the reference collection and the CLI download page on first start.
@@ -114,9 +114,17 @@ Put both lines in `.env` with a contact for the push services, `PUSH_SUBJECT=mai
 Each person enables notifications per device from **Notifications** (the bell) in the top bar of the inbox and of the library homepage, which appears once the browser picked a person and push is on; it also sends a test and removes devices. Devices are stored in `push/<user id>.json` in the data volume; ones the push service reports gone (404/410) are removed automatically. A device follows its browser: switching person moves its notifications to the new person, so it stops ringing for the one before.
 
 - **Android and desktop** (Chrome, Edge, Firefox, Safari on macOS): enable in the browser.
-- **iPhone and iPad** (iOS/iPadOS 16.4 or later): web push works only for a site added to the Home Screen. Open the library in Safari, Share → Add to Home Screen, open it from the Home Screen icon, then enable notifications there. The Home Screen app keeps its own cookies, apart from Safari, so the person is picked once inside it: the picker appears there by itself on its first visit to the inbox.
+- **iPhone and iPad** (iOS/iPadOS 16.4 or later): web push works only in the installed app. Open the library in Safari, tap **Install app** (or Share → Add to Home Screen), open the app from its Home Screen icon, then enable notifications there. The Home Screen app keeps its own cookies, apart from Safari, so the person is picked once inside it: the picker appears there by itself on its first visit to the inbox.
 
-The page must be served over HTTPS (Tailscale Serve, Cloudflare, a TLS proxy); browsers allow push only in secure contexts. The service worker is served at `/_artifact/sw.js` with `Service-Worker-Allowed: /` and has no fetch handler, so artifact pages load as before.
+The page must be served over HTTPS (Tailscale Serve, Cloudflare, a TLS proxy); browsers allow push only in secure contexts.
+
+## Installing the app
+
+The library and the inbox install as an app (a web app manifest at `/_artifact/manifest.webmanifest` and a service worker at `/_artifact/sw.js`, both served by the server). Chrome, Edge and Android show **Install app** in the library and inbox header; on iPhone and iPad the same button explains Share → Add to Home Screen. The app opens in its own window at the library, with shortcuts to the Library and (on a server with `USERS_FILE`) the Inbox; its icon shows how many inbox items need you where the system supports badges. In the app the version toolbar on artifact pages adds **Back** and **Inbox**, and links to this server's pages that would open a new tab open in the app.
+
+- Browsers install only over HTTPS (or `localhost`).
+- The service worker caches nothing. It passes page loads to the network and only shows a small "You're offline" page when that fails; every other request (the API, `artifact wait` long-polls, saves, uploads, range requests) and every share link (`/share/`) bypasses it.
+- The pages ask for the manifest with credentials (`crossorigin="use-credentials"`), so a server behind an access proxy that needs cookies can still be installed: the proxy sees the same cookies as for the pages.
 
 ## Default artifacts (seeding)
 

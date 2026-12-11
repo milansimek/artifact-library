@@ -100,33 +100,6 @@ function subscription(value: unknown) {
 const clip = (text: string, length: number) => text.length > length ? text.slice(0, length - 1) + '…' : text;
 const listed = ({ id, label, createdAt, endpoint }: Device) => ({ id, label, createdAt, endpoint });
 
-/** Shows notifications and opens their url on click. Served from /_artifact/ with Service-Worker-Allowed: / so it
- *  can control the whole server; it has no fetch handler, so artifact pages load exactly as before. */
-const serviceWorker = `self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('push', event => {
-  let message = {};
-  try { message = event.data ? event.data.json() : {}; } catch {}
-  event.waitUntil(self.registration.showNotification(message.title || 'Artifact Library', {
-    body: message.body || '', tag: message.tag || '', renotify: Boolean(message.tag),
-    icon: '/_artifact/app-icon.png', data: { url: message.url || '/' }
-  }));
-});
-self.addEventListener('notificationclick', event => {
-  event.notification.close();
-  const url = new URL(event.notification.data && event.notification.data.url || '/', self.location.origin).href;
-  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
-    const open = windows.find(client => client.url === url);
-    return open ? open.focus() : self.clients.openWindow(url);
-  }));
-});
-`;
-/** Lets phones add the library to the home screen; iPhone delivers web push only to such home-screen apps. */
-const manifest = JSON.stringify({
-  name: 'Artifact Library', short_name: 'Artifacts', start_url: '/', scope: '/', display: 'standalone',
-  background_color: '#f6f8fc', theme_color: '#f6f8fc',
-  icons: [{ src: '/_artifact/app-icon.png', sizes: '1024x1024', type: 'image/png' }, { src: '/_artifact/icon.svg', sizes: 'any', type: 'image/svg+xml' }]
-});
-
 /** The Notifications bell the library and the inbox put in their top bars, driven by pushScript; each page styles it
  *  (icon-btn is the kit's icon button, which the inbox uses). */
 export const pushHtml = `<details id="push" class="push" hidden><summary class="icon-btn" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"></path></svg><span>Notifications</span></summary><div class="push-panel"><p id="push-status" role="status"></p><div class="push-actions"><button id="push-enable" type="button" hidden>Enable on this device</button><button id="push-test" type="button" hidden>Send test</button></div><ul id="push-devices" class="push-devices"></ul></div></details>`;
@@ -146,7 +119,7 @@ export const pushScript = String.raw`(() => {
     subscription = registration ? await registration.pushManager.getSubscription() : null;
     const mine = subscription && push.devices.find(device => device.endpoint === subscription.endpoint);
     bell.hidden = false; $('#push-enable').hidden = !pushSupported || Notification.permission === 'denied' || Boolean(mine); $('#push-test').hidden = !push.devices.length;
-    say(!pushSupported ? (/iPhone|iPad/.test(navigator.userAgent) ? 'On iPhone and iPad, add this page to the Home Screen (Share, then Add to Home Screen) and open it from there to get notifications.' : 'This browser cannot show notifications.')
+    say(!pushSupported ? (/iPhone|iPad/.test(navigator.userAgent) ? 'On iPhone and iPad, install the app first (Share, then Add to Home Screen) and open it from the Home Screen to get notifications.' : 'This browser cannot show notifications.')
       : Notification.permission === 'denied' ? 'Notifications are blocked for this site in the browser settings.' : mine ? 'This device gets a notification when an agent needs you.' : 'Get a notification on this device when an agent needs you.');
     $('#push-devices').replaceChildren(...push.devices.map(device => {
       const item = node('li'), label = node('span', '', device.label + (mine && mine.id === device.id ? ' (this device)' : '')), remove = node('button', '', 'Remove');
@@ -166,8 +139,7 @@ export const pushScript = String.raw`(() => {
     try {
       // Ask first, while the click still counts as the person's gesture (Safari requires it).
       if (await Notification.requestPermission() !== 'granted') { say('Notifications were not allowed.'); return; }
-      await navigator.serviceWorker.register('/_artifact/sw.js', { scope: '/' });
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await navigator.serviceWorker.ready; // registered by pwa.js on every visit
       if (subscription) await subscription.unsubscribe(); // a subscription this server no longer knows, or made with older keys
       const key = Uint8Array.from(atob(push.publicKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
       const created = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
@@ -211,11 +183,9 @@ export interface Push {
   follow: (endpoint: string, to: string | undefined) => Promise<void>;
 }
 
-/** Serves the service worker, manifest and the bell's push.js, and with keys the /api/v1/push routes. */
+/** Serves the bell's push.js, and with keys the /api/v1/push routes. The service worker that shows the notifications is pwa.ts's. */
 export function registerPush(app: FastifyInstance, { storage, person, people, keys, fetch: send = fetch }: PushRegistration): Push {
-  app.get('/_artifact/sw.js', (_request, reply) => reply.type('application/javascript; charset=utf-8').header('Service-Worker-Allowed', '/').header('Cache-Control', 'no-cache').send(serviceWorker));
   app.get('/_artifact/push.js', (_request, reply) => reply.type('application/javascript; charset=utf-8').header('Cache-Control', 'no-cache').send(pushScript));
-  app.get('/_artifact/manifest.webmanifest', (_request, reply) => reply.type('application/manifest+json').header('Cache-Control', 'no-cache').send(manifest));
   if (!keys) return { notify: async () => ({ sent: 0, failed: 0, removed: 0 }), follow: async () => {} };
   const key = signingKey(keys);
   const file = (userId: string) => {

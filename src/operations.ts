@@ -212,12 +212,12 @@ export const tagList = (values: string[] | undefined) => values === undefined ? 
 
 /* Inbox: ask a person (a user id on the server) or put an artifact in their inbox for review. Answers arrive as the
    artifact's saved data, so agents follow up with `artifact wait <slug>` and `artifact feedback <slug>`. */
-export interface Sender { agent: string; machine: string; project: string }
+export interface Sender { agent: string; machine: string; project: string; session?: string }
 export interface InboxReceipt { id: string; slug: string; to: string; url: string; version: number; updated: boolean }
 export interface InboxItemView {
   id: string; kind: string; to: string; key?: string; slug: string; title: string; need: string; state: string; url: string;
   from: Partial<Sender>; createdAt: string; updatedAt: string; version: number; expires?: string; closesAfter?: string; doneAt?: string;
-  thread: { id: string; role: string; author: string; text: string; at: string }[];
+  thread: { id: string; role: string; author: string; session?: string; text: string; at: string }[];
 }
 
 /** The configured user. The inbox is on for this machine exactly when one is set (artifact config set user <id>). */
@@ -239,15 +239,25 @@ export function detectAgent(env: NodeJS.ProcessEnv = process.env): string {
   // AI_AGENT names the agent by convention (e.g. claude-code_<version>_agent, opencode).
   return env.AI_AGENT?.split(/[_/]/)[0]?.trim() || 'agent';
 }
-/** Who is asking: the agent, this machine, and the project folder (the git repository's name, never a path). */
-export async function sender(agent?: string): Promise<Sender> {
+/** The agent session running this command, for telling several sessions in one project apart: a Claude Code session's
+ *  name (what /resume shows), read from ~/.claude/sessions/<CLAUDE_PID>.json. Best effort: anything else is no session. */
+export async function detectSession(env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
+  if (!env.CLAUDE_PID || !/^\d+$/.test(env.CLAUDE_PID)) return undefined;
+  try {
+    const { name } = JSON.parse(await readFile(path.join(os.homedir(), '.claude', 'sessions', `${env.CLAUDE_PID}.json`), 'utf8')) as { name?: unknown };
+    return typeof name === 'string' && name.trim() ? name.trim() : undefined;
+  } catch { return undefined; }
+}
+/** Who is asking: the agent, its session, this machine, and the project folder (the git repository's name, never a path). */
+export async function sender(agent?: string, session?: string): Promise<Sender> {
   let project = path.basename(process.cwd());
   try {
     const { stdout } = await promisify(execFile)('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { timeout: 3000 });
     const common = stdout.trim(); // <repository>/.git, also from a worktree
     if (common) project = path.basename(common) === '.git' ? path.basename(path.dirname(common)) : path.basename(common).replace(/\.git$/, '');
   } catch { /* not in a git repository */ }
-  return { agent: agent || detectAgent(), machine: os.hostname(), project };
+  const named = session?.trim() || await detectSession();
+  return { agent: agent || detectAgent(), machine: os.hostname(), project, ...(named ? { session: named } : {}) };
 }
 
 /** The images a brief shows (![caption](shots/a.png): paths relative to `dir`), read to travel with the message. */
@@ -268,15 +278,15 @@ export const inboxReply = (api: Client, id: string, text: string, from: Sender) 
 export const inboxDone = (api: Client, id: string) => api.request<InboxItemView>(`/api/v1/inbox/items/${encodeURIComponent(id)}/done`, json('POST', {}));
 export const inboxShow = (api: Client, id: string) => api.request<InboxItemView>(`/api/v1/inbox/items/${encodeURIComponent(id)}`);
 
-export function receiptText(receipt: InboxReceipt, review = false) {
+export function receiptText(receipt: InboxReceipt, from: Sender, review = false) {
   const what = review ? `In ${receipt.to}'s inbox for review: ${receipt.slug}` : `${receipt.updated ? 'Updated the message to' : 'Sent to'} ${receipt.to}: ${receipt.slug}`;
-  return `${what}${receipt.updated ? ` (version ${receipt.version})` : ''}\n${receipt.url}\nInbox item: ${receipt.id}\nWait for the answer: artifact wait ${receipt.slug}`;
+  return `${what}${receipt.updated ? ` (version ${receipt.version})` : ''}\n${receipt.url}\nInbox item: ${receipt.id}${from.session ? `\nSession: ${from.session}` : ''}\nWait for the answer: artifact wait ${receipt.slug}`;
 }
 export function itemText(item: InboxItemView) {
   const when = (iso?: string) => (iso ? iso.replace('T', ' ').slice(0, 16) : '');
-  const from = [item.from.agent, item.from.machine && `on ${item.from.machine}`, item.from.project && `in ${item.from.project}`].filter(Boolean).join(' ');
+  const from = [item.from.agent, item.from.session && `(${item.from.session})`, item.from.machine && `on ${item.from.machine}`, item.from.project && `in ${item.from.project}`].filter(Boolean).join(' ');
   return [`${item.id}  ${item.kind} for ${item.to}: ${item.state}${item.expires ? ` (expires ${when(item.expires)})` : ''}`, item.title, item.url,
     `From ${from}, version ${item.version}, updated ${when(item.updatedAt)}`, `Need: ${item.need}`,
-    ...item.thread.map(entry => `- [${entry.role} · ${entry.author} · ${when(entry.at)}] ${entry.text.replace(/\n/g, '\n  ')}`),
+    ...item.thread.map(entry => `- [${entry.role} · ${entry.author}${entry.session ? ` (${entry.session})` : ''} · ${when(entry.at)}] ${entry.text.replace(/\n/g, '\n  ')}`),
     `Answers and comments: artifact feedback ${item.slug}`].join('\n');
 }

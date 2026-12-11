@@ -1,5 +1,4 @@
 /* Debug notebook — page styles. Kit tokens only. */
-@media (max-width:560px){.hide-sm{display:none!important}}
 .main{--main-max:1080px}
 
 /* ---------- Head ---------- */

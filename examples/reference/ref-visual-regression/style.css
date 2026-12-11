@@ -1,6 +1,5 @@
 /* Visual regression gallery — artifact-specific styles. Kit tokens only. */
 html{scrollbar-gutter:stable}
-@media (max-width:560px){.hide-sm{display:none!important}}
 .vr-hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:28px 48px;align-items:start}
 @media (max-width:960px){.vr-hero{grid-template-columns:minmax(0,1fr)}}
 .vr-hero .facts{margin-top:22px;max-width:640px}

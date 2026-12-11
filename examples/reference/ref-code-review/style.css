@@ -1,6 +1,5 @@
 /* Code review — artifact-specific styles. Kit tokens only. */
 html{scrollbar-gutter:stable}
-@media (max-width:560px){.hide-sm{display:none!important}}
 .main{--main-max:1120px}
 .rv-hero{display:grid;gap:12px;padding-bottom:8px}
 .rv-hero .lead{max-width:70ch}

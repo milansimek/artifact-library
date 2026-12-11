@@ -1,5 +1,4 @@
 /* Runbook — page styles. Kit tokens only. */
-@media (max-width:560px){.hide-sm{display:none!important}}
 .main{--main-max:1000px}
 pre,code{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
 

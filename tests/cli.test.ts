@@ -382,7 +382,11 @@ test('CLI ask is off until this machine sets a user, then reaches that user, say
   await writeFile(path.join(seedDir, 'ref-plan', 'files', 'kit', 'kit.js'), '');
   const { parseUsers } = await import('../src/identity.js');
   const server = await listening(t, root, 'server', { seedDir, users: parseUsers({ users: [{ id: 'alice', name: 'Alice' }] }) });
-  const env: NodeJS.ProcessEnv = { ...process.env, ARTIFACT_CONFIG_DIR: path.join(root, 'config'), ARTIFACT_STATE_DIR: path.join(root, 'state'), ARTIFACT_SERVER_URL: server, CLAUDECODE: '', OPENCODE_SESSION_ID: '', ANTIGRAVITY_AGENT: '', AI_AGENT: 'opencode' };
+  // A Claude Code session names itself in ~/.claude/sessions/<CLAUDE_PID>.json (what /resume shows).
+  const home = path.join(root, 'home');
+  await mkdir(path.join(home, '.claude', 'sessions'), { recursive: true });
+  await writeFile(path.join(home, '.claude', 'sessions', '4242.json'), JSON.stringify({ pid: 4242, sessionId: 'abc', name: 'Fix the login form' }));
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_PID: '4242', ARTIFACT_CONFIG_DIR: path.join(root, 'config'), ARTIFACT_STATE_DIR: path.join(root, 'state'), ARTIFACT_SERVER_URL: server, CLAUDECODE: '', OPENCODE_SESSION_ID: '', ANTIGRAVITY_AGENT: '', AI_AGENT: 'opencode' };
   delete env.ARTIFACT_TOKEN;
   const run = runner(env);
   const file = path.join(root, 'ask.json');
@@ -403,8 +407,13 @@ test('CLI ask is off until this machine sets a user, then reaches that user, say
   const slug = /^Sent to alice: (msg-[a-z2-7]{12})$/m.exec(text)?.[1];
   assert.ok(slug, text);
   assert.match(text, new RegExp(`artifact wait ${slug}`));
+  assert.match(text, /^Session: Fix the login form$/m);
   const item = await run(['inbox', 'show', slug]);
   assert.equal(item.from.agent, 'opencode');
+  assert.equal(item.from.session, 'Fix the login form');
+  // --session labels the session for agents that do not name it, or overrides the name.
+  assert.equal((await run(['inbox', 'reply', slug, 'Changed it.', '--session', 'Review pass'])).entry.session, 'Review pass');
+  assert.match(await run(['inbox', 'show', slug], 0, {}, false), /\[agent · opencode \(Review pass\) · /);
   assert.ok(item.from.project && !/[\\/]/.test(item.from.project), 'the project is a folder name, never a path');
   assert.equal((await run(['inbox', 'done', slug])).state, 'done');
   assert.equal((await run(['ask', '--file', file, '--to', 'carol'], 1)).error.code, 'UNKNOWN_USER');
@@ -414,8 +423,9 @@ test('CLI ask is off until this machine sets a user, then reaches that user, say
   await mkdir(path.join(root, 'msg', 'shots'), { recursive: true });
   await writeFile(path.join(root, 'msg', 'shots', 'flow.png'), pixel);
   const rich = path.join(root, 'msg', 'rich.json');
-  await writeFile(rich, JSON.stringify({ kind: 'info', title: 'The new flow', brief: 'It now runs like this:\n\n![The flow](shots/flow.png)', need: 'Have a look.' }));
-  const sentRich = await run(['ask', '--file', rich]);
+  await writeFile(rich, JSON.stringify({ kind: 'info', title: 'The new flow', brief: 'It now runs like this:\n\n![The flow](shots/flow.png)', need: 'Have a look.', session: 'Flow docs' }));
+  const sentRich = await run(['ask', '--file', rich], 0, { CLAUDE_PID: '' });
+  assert.equal((await run(['inbox', 'show', sentRich.id])).from.session, 'Flow docs');
   const image = await fetch(`${server}/artifacts/${sentRich.slug}/_versions/1/media/shots/flow.png`);
   assert.equal(image.headers.get('content-type'), 'image/png');
   assert.deepEqual(Buffer.from(await image.arrayBuffer()), pixel);
@@ -423,9 +433,10 @@ test('CLI ask is off until this machine sets a user, then reaches that user, say
   assert.equal(missingImage.error.code, 'IMAGE_NOT_FOUND');
   assert.match(missingImage.error.message, /shows shots\/flow\.png/);
   // MCP reads them from the folder it is given.
-  const viaMcp = await on.callTool({ name: 'inbox_ask', arguments: { kind: 'info', title: 'The new flow', brief: '![The flow](shots/flow.png)', need: 'Have a look.', dir: path.join(root, 'msg') } });
+  const viaMcp = await on.callTool({ name: 'inbox_ask', arguments: { kind: 'info', title: 'The new flow', brief: '![The flow](shots/flow.png)', need: 'Have a look.', dir: path.join(root, 'msg'), session: 'Flow check' } });
   const mcpSlug = /(msg-[a-z2-7]{12})/.exec((viaMcp.content as { text: string }[])[0]!.text)?.[1];
   assert.ok(mcpSlug, JSON.stringify(viaMcp));
+  assert.equal((await run(['inbox', 'show', mcpSlug])).from.session, 'Flow check');
   assert.equal((await fetch(`${server}/artifacts/${mcpSlug}/_versions/1/media/shots/flow.png`)).status, 200);
 });
 

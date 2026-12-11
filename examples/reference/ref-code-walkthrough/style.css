@@ -1,6 +1,5 @@
 /* Code walkthrough — artifact-specific styles. Kit tokens only. */
 html{scrollbar-gutter:stable}
-@media (max-width:560px){.hide-sm{display:none!important}}
 .main{--main-max:1180px}
 .cw-head{display:grid;gap:12px;padding-bottom:12px}
 .cw-head .h1{margin-top:4px}

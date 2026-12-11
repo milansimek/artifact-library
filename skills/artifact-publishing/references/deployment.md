@@ -59,7 +59,7 @@ Images: `ghcr.io/milansimek/artifact-library:<version>` (with Chromium for serve
 | `SEED` / `SEED_DIR` | enabled / `seed/` | Default artifacts seeded on start |
 | `DATA_DIR`, `PORT`, `HOST`, `LOG_LEVEL` | `/data`, `3000`, `0.0.0.0`, `info` | Storage and listener |
 | `USERS_FILE` | unset | The people agents can ask (`{"users": [{"id", "name"}]}`); each browser picks who it is in the inbox (docs/deployment.md, "People and the inbox") |
-| `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, `PUSH_SUBJECT` | unset | Web Push to the devices people enable (all three or none; needs `USERS_FILE`; keys from `artifact server vapid-keys`; iPhone only from the Home Screen) (docs/deployment.md, "Notifications") |
+| `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, `PUSH_SUBJECT` | unset | Web Push to the devices people enable (all three or none; needs `USERS_FILE`; keys from `artifact server vapid-keys`; iPhone and iPad only in the installed app) (docs/deployment.md, "Notifications") |
 
 Without a token the service trusts its network (a tailnet or LAN). Set `ARTIFACT_TOKEN` before exposing it more widely, and terminate TLS in front of it (Tailscale Serve, Caddy, nginx); proxies must allow large streamed uploads.
 

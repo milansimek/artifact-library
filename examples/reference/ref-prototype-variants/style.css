@@ -1,7 +1,6 @@
 /* ref-prototype-variants — page styles. Kit tokens only.
    The mock artifact uses --m* variables: equal to kit tokens when the mock has the
    site's scheme, and an inversion of --ink/--ground when it has the opposite one. */
-@media (max-width:560px){.hide-sm{display:none!important}}
 @media (max-width:900px){.hide-md{display:none!important}}
 .hero-eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 

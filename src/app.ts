@@ -8,7 +8,7 @@ import { contentType, lookup } from 'mime-types';
 import { packArchive } from './archive.js';
 import { serveFile } from './serving.js';
 import { noticeScript } from './notice.js';
-import { libraryHtml, libraryCss, libraryScript } from './library.js';
+import { libraryHtml, libraryCss, libraryScript, themeScript } from './library.js';
 import { libraryListLayoutCss } from './library-list-layout.js';
 import { catalogTags, queryCatalog, type CatalogQuery } from './catalog.js';
 import { Previews } from './previews.js';
@@ -25,6 +25,7 @@ import { PERSON_COOKIE, People, refuseCrossSite, type User } from './identity.js
 import { Inbox, sender } from './inbox.js';
 import { inboxCss, inboxHtml, inboxScript, pickerPage } from './inbox-page.js';
 import { registerPush, type PushKeys } from './push.js';
+import { registerPwa } from './pwa.js';
 
 export interface AppOptions {
   dataDir: string; publicUrl: string; logger?: boolean; previews?: boolean; seedDir?: string;
@@ -57,10 +58,10 @@ function decodedHeader(request: FastifyRequest, key: string) {
   catch { throw new ArtifactError('INVALID_HEADER', `Invalid encoded header: ${key}`); }
 }
 function missingPage(slug: string, version: string) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/_artifact/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/_artifact/library.css"></head><body><main class="missing"><a href="/" aria-label="Artifact Library home"><img src="/_artifact/logo.svg" alt="Artifact Library" width="224" height="44"></a><h1>Page not found</h1><p>This page is not part of version ${version} of <b>${slug}</b>.</p><p class="missing-links"><a href="/artifacts/${slug}/_versions/${version}/">Open this version’s entry page</a><a href="/artifacts/${slug}/">Open the latest version</a><a href="/">Back to the library</a></p></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/_artifact/icon.svg" type="image/svg+xml">${themeScript}<link rel="stylesheet" href="/_artifact/library.css"></head><body><main class="missing"><a href="/" aria-label="Artifact Library home"><img class="logo-light" src="/_artifact/logo.svg" alt="Artifact Library" width="224" height="44"><img class="logo-dark" src="/_artifact/logo-dark.svg" alt="Artifact Library" width="224" height="44"></a><h1>Page not found</h1><p>This page is not part of version ${version} of <b>${slug}</b>.</p><p class="missing-links"><a href="/artifacts/${slug}/_versions/${version}/">Open this version’s entry page</a><a href="/artifacts/${slug}/">Open the latest version</a><a href="/">Back to the library</a></p></main></body></html>`;
 }
 function archivedPage(slug: string) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Artifact archived</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/_artifact/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/_artifact/library.css"></head><body><main class="missing"><a href="/" aria-label="Artifact Library home"><img src="/_artifact/logo.svg" alt="Artifact Library" width="224" height="44"></a><h1>This artifact was archived</h1><p><b>${slug}</b> is no longer published. Its owner can restore it with <code>artifact restore ${slug}</code>.</p><p class="missing-links"><a href="/">Back to the library</a></p></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Artifact archived</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/_artifact/icon.svg" type="image/svg+xml">${themeScript}<link rel="stylesheet" href="/_artifact/library.css"></head><body><main class="missing"><a href="/" aria-label="Artifact Library home"><img class="logo-light" src="/_artifact/logo.svg" alt="Artifact Library" width="224" height="44"><img class="logo-dark" src="/_artifact/logo-dark.svg" alt="Artifact Library" width="224" height="44"></a><h1>This artifact was archived</h1><p><b>${slug}</b> is no longer published. Its owner can restore it with <code>artifact restore ${slug}</code>.</p><p class="missing-links"><a href="/">Back to the library</a></p></main></body></html>`;
 }
 function shareGonePage() {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Link not available</title><style>body{font:16px/1.5 system-ui,sans-serif;color:#173149;background:#f6f8fc;margin:0;display:grid;place-items:center;min-height:100vh;padding:24px}main{max-width:420px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{margin:0;color:#4e6175}</style></head><body><main><h1>This link is not available</h1><p>It may have been stopped by the person who shared it. Ask them for a new link.</p></main></body></html>';
@@ -141,7 +142,10 @@ export async function buildApp(options: AppOptions) {
   app.get('/favicon.ico', asset('favicon.ico', 'image/x-icon'));
   app.get('/_artifact/icon.svg', asset('icon.svg', 'image/svg+xml'));
   app.get('/_artifact/logo.svg', asset('logo.svg', 'image/svg+xml'));
-  app.get('/_artifact/app-icon.png', asset('app-icon.png', 'image/png'));
+  for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'] as const) app.get(`/_artifact/${name}`, asset(name, 'image/png'));
+  // The wordmark for dark backgrounds: the same logo with light lettering.
+  const darkLogo = Buffer.from(media['logo.svg'], 'base64').toString('utf8').replace('fill="#193147"', 'fill="#f1f2f4"');
+  app.get('/_artifact/logo-dark.svg', (_request, reply) => reply.type('image/svg+xml').header('Cache-Control', 'public, max-age=86400').send(darkLogo));
   app.get('/', (_request, reply) => reply.type('text/html').header('Cache-Control', 'no-cache').send(libraryHtml));
   app.get('/_artifact/library.css', (_request, reply) => reply.type('text/css').header('Cache-Control', 'no-cache').send(libraryCss + libraryListLayoutCss));
   app.get('/_artifact/library.js', (_request, reply) => reply.type('application/javascript').header('Cache-Control', 'no-cache').send(libraryScript));
@@ -150,7 +154,9 @@ export async function buildApp(options: AppOptions) {
     capabilities: ['catalog', 'metadata', 'version-toolbar', 'previews', 'data', 'data-wait', 'archive', 'tags', 'share', ...(options.previews ? ['lint'] : []), ...(tokenDigest ? ['auth'] : []), ...(inbox ? ['inbox'] : []), ...(options.push ? ['push'] : [])],
     previewsEnabled: options.previews ?? false, auth: tokenDigest ? 'token' : 'none', limits
   }));
-  // Service worker, manifest and /api/v1/push; notify is what the inbox sends with.
+  // The installable app: service worker, manifest and pwa.js.
+  registerPwa(app, { inbox: Boolean(inbox) });
+  // /api/v1/push; notify is what the inbox sends with.
   const { notify, follow } = registerPush(app, { storage, person, people: options.users?.map(user => user.id) ?? [], keys: options.push, fetch: options.push?.fetch });
   // Who you are: a choice per browser, remembered in a cookie for the whole server. Not a login: it only decides whose
   // inbox the browser shows and whose replies it writes. A one-person server answers that person and nobody picks.
@@ -357,11 +363,11 @@ export async function buildApp(options: AppOptions) {
       if (request.method !== 'GET' && request.method !== 'HEAD' && request.url.startsWith('/api/v1/inbox')) refuseCrossSite(request.headers);
     });
     // A push to the recipient's devices for items that need them; FYI items don't ring. The tag makes an update replace
-    // the earlier notification. Never fails the request: notify logs and counts its own failures.
+    // the earlier notification; the title names the session when the sender gave one. Never fails the request: notify logs and counts its own failures.
     async function ring(id: string, verb: string) {
       const item = await inbox!.get(id);
       if (item.kind === 'info') return;
-      await notify(item.to, { title: `${item.from.agent} ${verb}`, body: item.title, url: `/inbox/${item.id}`, tag: item.id });
+      await notify(item.to, { title: `${item.from.agent} ${verb}` + (item.from.session ? ` · ${item.from.session}` : ''), body: item.title, url: `/inbox/${item.id}`, tag: item.id });
     }
     // A message carries its brief's images as base64: up to 20 MB of them.
     app.post('/api/v1/inbox/messages', { ...write, bodyLimit: 32 * 1024 * 1024 }, async (request, reply) => {
@@ -384,7 +390,8 @@ export async function buildApp(options: AppOptions) {
     // A browser that picked a person writes as that person; a request without the cookie (the CLI) is an agent's.
     app.post<{ Params: { id: string } }>('/api/v1/inbox/items/:id/thread', dataLimit, async (request, reply) => {
       const user = people!.picked(request.headers);
-      const writer = user ? { role: 'human' as const, author: user.name } : { role: 'agent' as const, author: sender((request.body as { from?: unknown } | undefined)?.from).agent };
+      const writer = user ? { role: 'human' as const, author: user.name }
+        : (from => ({ role: 'agent' as const, author: from.agent, session: from.session }))(sender((request.body as { from?: unknown } | undefined)?.from));
       return reply.code(201).header('Cache-Control', 'no-store').send(await inbox.reply(request.params.id, request.body, writer));
     });
     app.post<{ Params: { id: string } }>('/api/v1/inbox/items/:id/done', async (request, reply) =>

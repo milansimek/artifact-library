@@ -195,3 +195,34 @@ test('a rich brief shows its diagram, chart, table and image in the reading pane
     await page.context().close();
   }
 });
+
+test('two sessions of one project: rows and the item name each session, and the project filter narrows to one', {
+  skip: !browserAvailable && 'Chromium is not installed', timeout: 120_000
+}, async t => {
+  const { app, origin } = await serve(t, { users: parseUsers({ users: [{ id: 'alice', name: 'Alice' }] }) });
+  for (const [title, session] of [['Pick a database', 'Storage layer'], ['Approve the login copy', 'Login form']]) {
+    const sent = await app.inject({ method: 'POST', url: '/api/v1/inbox/messages', payload: { to: 'alice', kind: 'info', title, brief: 'A note.', need: 'Read it.', from: { agent: 'claude-code', machine: 'devbox', project: 'shop', session } } });
+    assert.equal(sent.statusCode, 201, sent.body);
+  }
+  const browser = await chromium.launch({ headless: true, channel: 'chromium' });
+  t.after(() => browser.close());
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(origin + '/inbox', { waitUntil: 'load' });
+  const row = page.locator('.ib-item', { hasText: 'Approve the login copy' });
+  assert.equal(await row.locator('.ib-it-host').textContent(), 'Login form · devbox · shop');
+  const filter = page.getByRole('combobox', { name: 'Project or session' });
+  assert.deepEqual(await filter.locator('option').allTextContents(), ['All projects', 'shop', 'shop · Login form', 'shop · Storage layer']);
+  await filter.selectOption({ label: 'shop · Login form' });
+  await page.locator('.ib-item', { hasText: 'Pick a database' }).waitFor({ state: 'detached' });
+  assert.equal(await page.locator('.ib-item').count(), 1);
+  await row.click();
+  assert.equal(await page.locator('.ib-from-who span').textContent(), 'Login form · devbox · shop');
+  // Search finds a session by name.
+  await page.goto(origin + '/inbox', { waitUntil: 'load' });
+  await page.getByRole('searchbox', { name: 'Search messages' }).fill('storage layer');
+  await page.locator('.ib-item', { hasText: 'Approve the login copy' }).waitFor({ state: 'detached' });
+  assert.deepEqual(await page.locator('.ib-item .ib-it-title').allTextContents(), ['Pick a database']);
+  assert.deepEqual(errors, []);
+});

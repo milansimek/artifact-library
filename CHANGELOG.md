@@ -4,6 +4,22 @@ All notable changes to Artifact Library. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-11
+
+### Added
+- **Install the Artifact Library as an app.** The library and the inbox now show **Install app** in their header where the browser offers installing (Chrome, Edge, Android); on iPhone and iPad it explains Share → Add to Home Screen. The app opens in its own window with home-screen icons (including a maskable one for Android), shortcuts to the Library and, on servers with `USERS_FILE`, the Inbox, and its icon badge shows how many inbox items need you. The button hides inside the installed app.
+- **Navigation inside the installed app.** With no browser buttons there, the version toolbar on artifact pages adds **Back** and, on servers with people, **Inbox**; links to this server's pages that would open a new tab (the inbox's "Open artifact", links in a brief) open in the app. Browser tabs keep the toolbar as before.
+- **An offline page.** The service worker is registered on every library and inbox visit (no longer only when notifications are turned on). When a page cannot load it shows "You're offline" with Try again. It caches nothing: the API, `artifact wait` long-polls, saves, uploads, range requests and share links never pass through it.
+- **Dark mode for the library.** The library homepage follows the system's light or dark mode, with a theme button (System → Light → Dark) like the inbox's; one choice, remembered per browser, applies to both. The browser's bar takes the color of the page in either theme.
+- **Messages show which agent session sent them.** A sender can carry a `session` (`from.session`, text up to 80 characters) next to agent, machine and project. In Claude Code the CLI and MCP fill it with the session's name (the one `/resume` shows); `--session "<label>"` on `artifact ask`, `inbox send` and `inbox reply` (`"session"` in ask.json, `session` on the MCP inbox tools) sets it for other agents or overrides it. The inbox shows it on each row, in the item header and on agent replies in the thread, search finds it, and the project filter lists a project's sessions when its items come from more than one. The message page, `artifact inbox show` and the send receipt print it too.
+
+### Changed
+- **`.hide-sm` is a kit utility.** Top bar extras marked `hide-sm` (the save status, a Collection link) now hide on phones in every page built from the kit; before, only references that defined the class themselves did, so the technical-plan and analytics-dashboard top bars overlapped at phone width.
+- **The inbox theme toggle** (System → Light → Dark, remembered per browser) now also shows on phones.
+- **The app installs behind an access proxy that needs cookies.** Pages ask for the web app manifest with credentials, so the proxy no longer answers it with its login page.
+- **The library and the inbox keep clear of notches and the home indicator** in the installed app (safe-area padding in the top bar and at the bottom).
+- The 1024 px `/_artifact/app-icon.png` is replaced by `/_artifact/icon-192.png`, `/_artifact/icon-512.png`, `/_artifact/icon-maskable.png` and a full-bleed `/_artifact/apple-touch-icon.png` (iOS draws transparent corners black).
+
 ## [0.20.1] - 2026-12-11
 
 ### Changed

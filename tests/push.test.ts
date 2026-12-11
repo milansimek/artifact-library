@@ -191,9 +191,6 @@ test('without keys there is no push capability and the routes are off', async t 
   assert.ok(!(await app.inject('/api/v1/server')).json().capabilities.includes('push'));
   assert.equal((await app.inject({ url: '/api/v1/push', headers: alice })).statusCode, 404);
   assert.equal((await app.inject({ method: 'POST', url: '/api/v1/push/test', headers: alice })).statusCode, 404);
-  // The home-screen manifest and the worker stay available; the worker may control the whole server.
-  assert.equal((await app.inject('/_artifact/manifest.webmanifest')).statusCode, 200);
-  assert.equal((await app.inject('/_artifact/sw.js')).headers['service-worker-allowed'], '/');
 });
 
 test('push settings are all or none, and must be a working key pair', async () => {
@@ -208,11 +205,11 @@ test('push settings are all or none, and must be a working key pair', async () =
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('an inbox item that needs a person rings their devices; an FYI item does not', async t => {
+test('an inbox item that needs a person rings their devices, naming the session; an FYI item does not', async t => {
   const { app, received } = await start(t);
   const phone = browser('https://push.example.com/send/alice-phone');
   assert.equal((await app.inject({ method: 'POST', url: '/api/v1/push/subscriptions', headers: alice, payload: phone.json })).statusCode, 201);
-  const from = { agent: 'Claude Code', machine: 'laptop', project: 'shop' };
+  const from = { agent: 'Claude Code', machine: 'laptop', project: 'shop', session: 'Order history' };
   const question = { id: 'db', title: 'Which database?', options: [{ id: 'pg', label: 'Postgres' }, { id: 'lite', label: 'SQLite' }], recommended: 'pg' };
   const sent = await app.inject({ method: 'POST', url: '/api/v1/inbox/messages', payload: { to: 'alice', title: 'Pick the database', brief: 'Two options.', need: 'Pick one.', questions: [question], from } });
   assert.equal(sent.statusCode, 201, sent.body);
@@ -225,5 +222,5 @@ test('an inbox item that needs a person rings their devices; an FYI item does no
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(received.length, 1, 'only the question for alice rings, on alice\'s device');
   const { id } = sent.json();
-  assert.deepEqual(phone.decrypt(received[0].body), { title: 'Claude Code needs your answer', body: 'Pick the database', url: `/inbox/${id}`, tag: id });
+  assert.deepEqual(phone.decrypt(received[0].body), { title: 'Claude Code needs your answer · Order history', body: 'Pick the database', url: `/inbox/${id}`, tag: id });
 });

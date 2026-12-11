@@ -1,5 +1,4 @@
 /* ref-decision-questionnaire — page styles. Kit tokens only. */
-@media (max-width:560px){.hide-sm{display:none!important}}
 @media (max-width:900px){.hide-md{display:none!important}}
 
 /* Hero with progress card */

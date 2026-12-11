@@ -1,5 +1,4 @@
 /* Weekly digest — page styles (kit tokens only). */
-@media (max-width:560px){.hide-sm{display:none!important}}
 
 .minute{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 @media (max-width:1100px){.minute{grid-template-columns:repeat(2,minmax(0,1fr))}}

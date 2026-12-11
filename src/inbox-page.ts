@@ -3,8 +3,9 @@
    rendered for the message's own artifact (Kit.questions with `slug`), so answers save exactly as on the message page
    (answer.<id>, then state.submitted on Send). Saves made here are held until Send (see `hold` in app.ts). */
 import { pushHtml } from './push.js';
+import { appHead, installHtml } from './pwa.js';
 
-const head = (title: string) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>${title}</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/_artifact/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/_artifact/app-icon.png"><link rel="manifest" href="/_artifact/manifest.webmanifest">`;
+const head = (title: string) => `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>${title}</title>${appHead('#fdfdfe', '#090a0c')}`;
 
 export const inboxHtml = `<!doctype html><html lang="en"><head>${head('Inbox · Artifact Library')}
 <link rel="stylesheet" href="/_artifact/kit/kit.css"><link rel="stylesheet" href="/_artifact/inbox.css"><link rel="stylesheet" href="/_artifact/kit/themes/porcelain/porcelain.css">
@@ -16,6 +17,7 @@ export const inboxHtml = `<!doctype html><html lang="en"><head>${head('Inbox · 
 <nav class="topnav ib-tabs" aria-label="Sections"><a href="/">Library</a><a href="/inbox" aria-current="page">Inbox<b class="ib-count" data-count hidden></b></a></nav>
 <span class="spacer"></span>
 <label class="ib-search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.4 10.4 3.2 3.2"/></svg><input type="search" placeholder="Search messages" aria-label="Search messages" data-search><kbd>/</kbd></label>
+${installHtml}
 <button class="icon-btn" type="button" data-theme-toggle></button>
 ${pushHtml}
 <span class="ib-me-slot" data-me></span>
@@ -23,7 +25,7 @@ ${pushHtml}
 <main class="ib-main">
 <section class="ib-list" aria-label="Messages">
 <div class="ib-list-head">
-<div class="ib-list-title"><h1>Inbox<b class="ib-count" data-count hidden></b></h1><select class="ib-select" data-project aria-label="Project" hidden></select></div>
+<div class="ib-list-title"><h1>Inbox<b class="ib-count" data-count hidden></b></h1><select class="ib-select" data-project aria-label="Project or session" hidden></select></div>
 <div class="seg ib-filters" role="group" aria-label="Show" data-filters></div>
 <select class="ib-select ib-filter-select" data-filter-select aria-label="Show"></select>
 </div>
@@ -73,12 +75,13 @@ document.querySelectorAll('[data-person]').forEach(button => button.addEventList
 export const inboxCss = String.raw`html,body{height:100%}
 body{overflow:hidden;font-size:14px}
 .ib-app svg,.ib-toast svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.ib-app{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh}
+.ib-app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh}
 .ib-app kbd{font-family:var(--body);font-size:11px;line-height:16px;padding:0 5px;border:1px solid var(--line);border-radius:5px;color:var(--faint);background:var(--panel)}
 .ib-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* Top bar */
-.ib-top{position:relative;gap:14px}
+/* Clear of notches and the home indicator in the installed app (viewport-fit=cover) */
+.ib-top{position:relative;gap:14px;height:calc(var(--bar) + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);padding-left:max(clamp(12px,2vw,24px),env(safe-area-inset-left));padding-right:max(clamp(12px,2vw,24px),env(safe-area-inset-right))}
 .ib-top .brand img{display:block;width:28px;height:28px}
 .ib-tabs a{display:inline-flex;align-items:center}
 .ib-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:7px;border-radius:999px;background:var(--accent);color:var(--on-accent);font:600 11px/1 var(--body);font-variant-numeric:tabular-nums}
@@ -101,8 +104,12 @@ a.ib-me:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .push summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .push summary svg{width:17px;height:17px}
 .push summary span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.push-panel{position:absolute;right:0;top:calc(100% + 10px);z-index:40;width:340px;padding:16px;border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow),0 0 0 1px var(--line);font-size:13.5px}
-.push-panel p{margin:0;color:var(--muted);line-height:1.5}
+.install{position:relative}
+.install button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.install svg{width:17px;height:17px}
+.push-panel,.install-hint{position:absolute;right:0;top:calc(100% + 10px);z-index:40;width:340px;padding:16px;border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow),0 0 0 1px var(--line);font-size:13.5px}
+.push-panel p,p.install-hint{margin:0;color:var(--muted);line-height:1.5}
+.install-hint b{color:var(--ink);font-weight:600}
 .push-actions{display:flex;flex-wrap:wrap;gap:8px}
 .push-actions:has(button:not([hidden])){margin-top:12px}
 .push-actions button,.push-devices button{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:600 12.5px var(--body);cursor:pointer}
@@ -117,7 +124,7 @@ a.ib-me:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .ib-me i,.ib-person{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--ground);font-size:11.5px;font-style:normal;font-weight:600;letter-spacing:.02em}
 
 /* List */
-.ib-main{display:grid;grid-template-columns:clamp(340px,30vw,400px) minmax(0,1fr);min-height:0}
+.ib-main{display:grid;grid-template-columns:clamp(340px,30vw,400px) minmax(0,1fr);min-height:0;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 .ib-list{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
 .ib-list-head{display:grid;gap:12px;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
 .ib-list-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -128,7 +135,7 @@ a.ib-me:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .ib-filters{display:flex;width:100%}
 .seg.ib-filters button{flex:1 1 auto;display:inline-flex;align-items:baseline;justify-content:center;gap:4px;padding:5px 2px;font-size:12.5px}
 .ib-n{font-size:11.5px;font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums}
-.ib-items{margin:0;padding:4px 8px 16px;overflow-y:auto;min-height:0}
+.ib-items{margin:0;padding:4px 8px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;min-height:0}
 .ib-group ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .ib-group li{margin:0}
 .ib-group h2,.ib-fold{display:flex;align-items:center;gap:6px;margin:0;padding:14px 10px 6px;font:600 12.5px/1.3 var(--body);letter-spacing:0;color:var(--muted)}
@@ -171,7 +178,7 @@ a.ib-me:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 /* Who are you? */
 body.ib-pick-page{overflow:auto;background:var(--ground)}
-.ib-pick{display:grid;align-content:center;gap:14px;width:min(420px,100%);min-height:100vh;min-height:100dvh;margin:0 auto;padding:32px 16px}
+.ib-pick{display:grid;align-content:center;gap:14px;width:min(420px,100%);min-height:100vh;min-height:100dvh;margin:0 auto;padding:calc(32px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .ib-pick-logo img{display:block;width:40px;height:40px}
 .ib-pick h1{margin:6px 0 0;font-size:28px;letter-spacing:-.03em}
 .ib-pick>p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.5}
@@ -293,7 +300,7 @@ body.ib-pick-page{overflow:auto;background:var(--ground)}
 .ib-thread .ib-person{width:32px;height:32px}
 .ib-msg-h{display:flex;align-items:baseline;gap:8px;font-size:13px}
 .ib-msg-h b{font-weight:600}
-.ib-msg-h time{font-size:12px;color:var(--faint)}
+.ib-msg-h time,.ib-msg-h small{font-size:12px;color:var(--faint)}
 .ib-bubble{margin-top:4px;padding:11px 14px;border-radius:4px 12px 12px 12px;background:var(--panel);box-shadow:var(--shadow-sm),0 0 0 1px var(--line);font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .ib-mine .ib-bubble{background:color-mix(in srgb,var(--accent-soft) 55%,var(--panel))}
 .ib-bubble dl{display:grid;gap:8px;margin:0;white-space:normal}
@@ -342,12 +349,14 @@ body.ib-pick-page{overflow:auto;background:var(--ground)}
   .ib-open .ib-list,.ib-open .ib-top{display:none}
   .ib-open .ib-detail{display:flex}
   .ib-open .ib-app{grid-template-rows:minmax(0,1fr)}
-  .ib-top{gap:10px;padding:0 12px}
-  .ib-tabs,.ib-top .brand span,.ib-me b,.ib-me small,.ib-search kbd,.ib-filters,.ib-keys,.ib-bar kbd,.ib-top [data-theme-toggle]{display:none}
+  .ib-top{gap:10px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .ib-tabs,.ib-top .brand span,.ib-me b,.ib-me small,.ib-search kbd,.ib-filters,.ib-keys,.ib-bar kbd{display:none}
   .ib-list-title h1 .ib-count{display:inline-grid}
-  .ib-search{flex:1;width:auto}
-  .ib-top .push{position:static}
-  .push-panel{left:12px;right:12px;width:auto;top:calc(100% + 6px)}
+  .ib-search{flex:1;width:auto;min-width:0}
+  .ib-top .brand{flex:none}
+  .ib-top .spacer{display:none}
+  .ib-top .push,.ib-top .install{position:static}
+  .push-panel,.install-hint{left:12px;right:12px;width:auto;top:calc(100% + 6px)}
   .ib-filter-select{display:block;width:100%;max-width:none;height:36px;font-size:14px}
   .ib-list-head{padding:14px 16px 12px}
   .ib-back{display:inline-grid!important;margin-right:2px}
@@ -361,7 +370,7 @@ body.ib-pick-page{overflow:auto;background:var(--ground)}
   .ib-bar-txt{flex-basis:100%}
   .ib-meter{width:100%}
   .ib-bar .btn{flex:1 1 0;justify-content:center}
-  .ib-toast{top:58px;bottom:auto;left:50%;transform:translateX(-50%)}
+  .ib-toast{top:calc(58px + env(safe-area-inset-top));bottom:auto;left:50%;transform:translateX(-50%)}
   .ib-art{grid-template-columns:104px minmax(0,1fr);gap:14px;padding:12px}
   .ib-art-info>b{font-size:15.5px}
   .ib-steps li+li::before{display:none}
@@ -413,7 +422,8 @@ export const inboxScript = String.raw`(() => {
   /* Who */
   const agentName = a => /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(a) ? a.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : a;
   const nameOf = item => agentName(item.from.agent);
-  const origin = from => [from.machine, from.project].filter(Boolean).join(' · ');
+  // The session comes first: it tells apart several sessions of one agent in the same project.
+  const origin = from => [from.session, from.machine, from.project].filter(Boolean).join(' · ');
   function avatar(from, large) {
     const a = from.agent.toLowerCase();
     let n = 0; for (const c of a) n = (n * 31 + c.charCodeAt(0)) >>> 0;
@@ -446,8 +456,10 @@ export const inboxScript = String.raw`(() => {
   const S = { me: null, people: 1, items: [], counts: {}, filter: 'all', project: '', query: '', selected: null, folds: { today: false, earlier: false }, loaded: false };
   const phone = matchMedia('(max-width: 760px)');
   const byId = id => S.items.find(i => i.id === id);
-  const haystack = item => (item.search ??= [item.title, item.need, textOf(item.briefHtml), item.from.agent, item.from.machine, item.from.project].join(' ').toLowerCase());
-  const matches = item => (!S.project || item.from.project === S.project) && (!S.query || haystack(item).includes(S.query));
+  const haystack = item => (item.search ??= [item.title, item.need, textOf(item.briefHtml), item.from.agent, item.from.session, item.from.machine, item.from.project].join(' ').toLowerCase());
+  // S.project: '' for everything, else the picked [project] or [project, session] as JSON.
+  const inScope = item => { if (!S.project) return true; const [project, session] = JSON.parse(S.project); return item.from.project === project && (session === undefined || item.from.session === session); };
+  const matches = item => inScope(item) && (!S.query || haystack(item).includes(S.query));
   function shownGroups() {
     return GROUPS.filter(g => S.filter === 'all' || g.id === S.filter).map(g => ({ group: g, items: S.items.filter(i => g.test(i) && matches(i)) }));
   }
@@ -459,6 +471,7 @@ export const inboxScript = String.raw`(() => {
     const needs = S.counts['needs-you'] || 0;
     document.querySelectorAll('[data-count]').forEach(el => { el.textContent = needs; el.hidden = !needs; el.title = needs + ' need you'; });
     document.title = (needs ? '(' + needs + ') ' : '') + 'Inbox · Artifact Library';
+    if ('setAppBadge' in navigator) (needs ? navigator.setAppBadge(needs) : navigator.clearAppBadge()).catch(() => {});
     if (S.me) {
       const who = [h('i', { 'aria-hidden': 'true' }, initials(S.me.name)), h('b', null, S.me.name)];
       // A server with more than one person: the person can switch (the picker, which moves this device's notifications).
@@ -469,10 +482,14 @@ export const inboxScript = String.raw`(() => {
     const open = S.items.filter(i => !finished(i)), count = id => id === 'all' ? open.filter(matches).length : S.items.filter(i => GROUPS.find(g => g.id === id).test(i) && matches(i)).length;
     $('[data-filters]').replaceChildren(...FILTERS.map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(S.filter === id), onclick: () => setFilter(id) }, label, h('span', { class: 'ib-n' }, count(id)))));
     $('[data-filter-select]').replaceChildren(...FILTERS.map(([id, , long]) => { const o = h('option', { value: id }, long + ' (' + count(id) + ')'); o.selected = S.filter === id; return o; }));
-    const projects = [...new Set(S.items.map(i => i.from.project).filter(Boolean))].sort();
+    // Each project, then its sessions when the project's items come from more than one.
+    const scopes = [...new Set(S.items.map(i => i.from.project).filter(Boolean))].sort().flatMap(p => {
+      const sessions = new Set(S.items.filter(i => i.from.project === p).map(i => i.from.session || ''));
+      return [[[p], p], ...(sessions.size > 1 ? [...sessions].filter(Boolean).sort().map(s => [[p, s], p + ' · ' + s]) : [])];
+    });
     const select = $('[data-project]');
-    select.hidden = projects.length < 2;
-    select.replaceChildren(h('option', { value: '' }, 'All projects'), ...projects.map(p => { const o = h('option', { value: p }, p); o.selected = p === S.project; return o; }));
+    select.hidden = scopes.length < 2;
+    select.replaceChildren(h('option', { value: '' }, 'All projects'), ...scopes.map(([scope, label]) => { const o = h('option', { value: JSON.stringify(scope) }, label); o.selected = o.value === S.project; return o; }));
   }
   function setFilter(id) { S.filter = id; renderHeader(); renderList(); }
   function meta(item) {
@@ -713,7 +730,7 @@ export const inboxScript = String.raw`(() => {
     if (send) entries.push({ role: 'human', at: send.updatedAt, send });
     entries.sort((a, b) => (a.at < b.at ? -1 : 1));
     const list = entries.map(e => e.role === 'agent'
-      ? h('li', null, avatar(item.from), h('div', null, h('div', { class: 'ib-msg-h' }, h('b', null, agentName(e.author)), h('time', { datetime: e.at }, agoLong(e.at))), h('div', { class: 'ib-bubble' }, e.text)))
+      ? h('li', null, avatar(item.from), h('div', null, h('div', { class: 'ib-msg-h' }, h('b', null, agentName(e.author)), e.session ? h('small', null, e.session) : null, h('time', { datetime: e.at }, agoLong(e.at))), h('div', { class: 'ib-bubble' }, e.text)))
       : h('li', { class: 'ib-mine' }, h('span', { class: 'ib-person', 'aria-hidden': 'true' }, initials(S.me.name)), h('div', null,
           h('div', { class: 'ib-msg-h' }, h('b', null, 'You'), h('time', { datetime: e.at }, agoLong(e.at)), e.send ? h('span', { class: 'tag good' }, 'Sent to ' + name) : null),
           h('div', { class: 'ib-bubble' }, e.send ? sentBody(item, e.send) : e.text), steps(item, e.at))));
@@ -862,6 +879,14 @@ export const inboxScript = String.raw`(() => {
   $('[data-search]').addEventListener('input', event => { S.query = event.target.value.trim().toLowerCase(); renderHeader(); renderList(); });
   $('[data-project]').addEventListener('change', event => { S.project = event.target.value; renderHeader(); renderList(); });
   $('[data-filter-select]').addEventListener('change', event => setFilter(event.target.value));
+
+  // In the installed app a new tab would leave the app: this server's pages open in place, and the artifact toolbar
+  // leads back (its Back, Library and Inbox).
+  document.addEventListener('click', event => {
+    const link = event.target.closest && event.target.closest('a[target="_blank"]');
+    if (!link || event.defaultPrevented || !(matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)) return;
+    if (new URL(link.href, location.href).origin === location.origin) { event.preventDefault(); location.assign(link.href); }
+  });
 
   route();
   refresh().then(route);

@@ -363,29 +363,33 @@ program.command('wait').argument('<slug>').description('Wait until readers send 
 /* Inbox: ask a person (a user id on the server) and follow up. The answers are the artifact's saved data: artifact wait <slug>.
    Off unless this machine opted in with artifact config set user <id>: every inbox command refuses before reaching the server. */
 const inboxClient = async (command: Command) => { await inboxUser(); return client(command); };
-const agentOption = (command: Command) => command.option('--agent <name>', 'Who is asking (default: the coding agent running this command)');
+const agentOption = (command: Command) => command.option('--agent <name>', 'Who is asking (default: the coding agent running this command)')
+  .option('--session <label>', 'Which session is asking, so the person tells sessions apart (default: the Claude Code session name, if any)');
 const toOption = (command: Command) => command.option('--to <id>', 'Recipient: a user id on the server (default: the configured user; the inbox stays off without one)');
 agentOption(toOption(program.command('ask').description('Ask a person through their inbox: the server builds a page with your questions; then wait with artifact wait <slug> (needs the inbox on: artifact config set user <id>)')
-  .requiredOption('--file <path>', 'JSON {title, brief, need, questions, attach?, key?, expires?, closesAfter?, kind?}, or - for stdin; the brief is Markdown')
+  .requiredOption('--file <path>', 'JSON {title, brief, need, questions, attach?, key?, expires?, closesAfter?, kind?, session?}, or - for stdin; the brief is Markdown')
   .option('--dir <path>', 'Folder the brief\'s image paths are relative to (default: the folder of --file; for stdin, the current folder)')))
   .action(async (options, command) => {
     const input = await jsonInput({ file: options.file }, 'file');
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ArtifactError('INVALID_JSON', '--file must hold a JSON object');
-    const message = input as Record<string, unknown>;
+    const { session, ...message } = input as Record<string, unknown>;
+    if (session !== undefined && typeof session !== 'string') throw new ArtifactError('INVALID_JSON', 'session in --file must be text');
     const images = await briefImages(message.brief, options.dir ?? (options.file === '-' ? process.cwd() : path.dirname(path.resolve(options.file))));
-    const receipt = await inboxAsk(await inboxClient(command), { ...message, images, to: await recipient(options.to ?? message.to), from: await sender(options.agent) });
-    output(receipt, command, receiptText(receipt));
+    const from = await sender(options.agent, options.session ?? session);
+    const receipt = await inboxAsk(await inboxClient(command), { ...message, images, to: await recipient(options.to ?? message.to), from });
+    output(receipt, command, receiptText(receipt, from));
   });
 const inbox = program.command('inbox').description('Put an artifact in a person\'s inbox for review, reply on inbox items and close them (off unless this machine set artifact config set user <id>)');
 agentOption(toOption(inbox.command('send').argument('<slug>').description('Ask a person to review an artifact: it lands in their inbox')
   .requiredOption('--need <text>', 'What you need from them, e.g. "Approve the plan or say what to change"').option('--key <key>', 'Update the open item with this key instead of adding another')))
   .action(async (slug, options, command) => {
-    const receipt = await inboxSend(await inboxClient(command), { to: await recipient(options.to), slug, need: options.need, key: options.key, from: await sender(options.agent) });
-    output(receipt, command, receiptText(receipt, true));
+    const from = await sender(options.agent, options.session);
+    const receipt = await inboxSend(await inboxClient(command), { to: await recipient(options.to), slug, need: options.need, key: options.key, from });
+    output(receipt, command, receiptText(receipt, from, true));
   });
 agentOption(inbox.command('reply').argument('<id>', 'Inbox item id (msg-… or rev-…)').argument('<text>').description('Write in an inbox item\'s thread'))
   .action(async (id, text, options, command) => {
-    const result = await inboxReply(await inboxClient(command), id, text, await sender(options.agent));
+    const result = await inboxReply(await inboxClient(command), id, text, await sender(options.agent, options.session));
     output(result, command, `Replied on ${id} (for ${result.item.to})`);
   });
 inbox.command('done').argument('<id>', 'Inbox item id').description('Mark an inbox item done: it leaves the person\'s open items')
