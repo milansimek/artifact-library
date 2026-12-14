@@ -224,5 +224,13 @@ test('two sessions of one project: rows and the item name each session, and the 
   await page.getByRole('searchbox', { name: 'Search messages' }).fill('storage layer');
   await page.locator('.ib-item', { hasText: 'Approve the login copy' }).waitFor({ state: 'detached' });
   assert.deepEqual(await page.locator('.ib-item .ib-it-title').allTextContents(), ['Pick a database']);
+  // A long session name in the filter must not widen the list pane past its column on desktop.
+  const long = await app.inject({ method: 'POST', url: '/api/v1/inbox/messages', payload: { to: 'alice', kind: 'info', title: 'Gallery review', brief: 'A note.', need: 'Read it.', from: { agent: 'claude-code', machine: 'devbox', project: 'shop', session: 'Gallery v3.1 review with commercial studio craft and tight framing' } } });
+  assert.equal(long.statusCode, 201, long.body);
+  const desk = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await desk.goto(origin + '/inbox', { waitUntil: 'load' });
+  await desk.locator('.ib-item', { hasText: 'Gallery review' }).waitFor();
+  const fit = await desk.evaluate(() => ({ list: document.querySelector('.ib-list')!.getBoundingClientRect().right, rows: Math.max(...[...document.querySelectorAll('.ib-item, [data-project]')].map(el => el.getBoundingClientRect().right)) }));
+  assert.ok(fit.rows <= fit.list, `rows end at ${fit.rows}px, past the list pane at ${fit.list}px`);
   assert.deepEqual(errors, []);
 });

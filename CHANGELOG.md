@@ -4,6 +4,11 @@ All notable changes to Artifact Library. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-14
+
+### Fixed
+- **The inbox list keeps to its column on desktop.** A long session name in the project filter widened the list past its pane, so rows slid under the reading pane and the filter tabs were cut off; the filter now shortens long names with an ellipsis.
+
 ## [0.22.0] - 2026-12-11
 
 ### Added

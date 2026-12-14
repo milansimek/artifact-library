@@ -127,12 +127,12 @@ a.ib-me:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 /* List */
 .ib-main{display:grid;grid-template-columns:clamp(340px,30vw,400px) minmax(0,1fr);min-height:0;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-.ib-list{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
-.ib-list-head{display:grid;gap:12px;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+.ib-list{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;min-height:0;background:var(--panel);border-right:1px solid var(--line)}
+.ib-list-head{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
 .ib-list-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ib-list-title h1{display:flex;align-items:center;margin:0;font-size:19px;letter-spacing:-.02em}
 .ib-list-title h1 .ib-count,.ib-filter-select{display:none}
-.ib-select{appearance:none;-webkit-appearance:none;height:30px;max-width:55%;padding:0 28px 0 10px;border:0;border-radius:8px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;background-color:var(--panel);box-shadow:inset 0 0 0 1px var(--line);background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+.ib-select{appearance:none;-webkit-appearance:none;min-width:0;height:30px;max-width:55%;text-overflow:ellipsis;padding:0 28px 0 10px;border:0;border-radius:8px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;background-color:var(--panel);box-shadow:inset 0 0 0 1px var(--line);background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
 .ib-select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .ib-filters{display:flex;width:100%}
 .seg.ib-filters button{flex:1 1 auto;display:inline-flex;align-items:baseline;justify-content:center;gap:4px;padding:5px 2px;font-size:12.5px}
