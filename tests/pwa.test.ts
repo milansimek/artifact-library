@@ -138,6 +138,15 @@ test('in the installed app the artifact toolbar leads back, the theme is shared 
   await installed.waitForFunction(before => document.querySelector('meta[name="theme-color"]')!.getAttribute('content') !== before, light);
   await installed.goto(origin + '/', { waitUntil: 'load' });
   assert.equal(await installed.evaluate(() => document.documentElement.getAttribute('data-theme')), 'dark', 'the library opens dark before its script runs');
+  // Artifact pages color the app's title bar too: dark with the dark theme, light again when the page switches.
+  await installed.goto(`${origin}/artifacts/${sent.slug}/`, { waitUntil: 'load' });
+  const barColor = () => installed.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? '');
+  const dark = (hex: string) => /^#[0-9a-f]{6}$/.test(hex) && [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0) < 200;
+  await installed.waitForFunction(() => /^#/.test(document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? ''));
+  assert.ok(dark(await barColor()), `an artifact page in the dark theme paints the bar dark, got ${await barColor()}`);
+  await installed.evaluate(() => { document.documentElement.setAttribute('data-theme', 'light'); document.dispatchEvent(new CustomEvent('kit:theme')); });
+  await installed.waitForFunction(() => !/^#[0-2]/.test(document.querySelector('meta[name="theme-color"]')!.getAttribute('content')!));
+  assert.ok(!dark(await barColor()), `light again after the switch, got ${await barColor()}`);
 });
 
 test('Ctrl+K goes to an artifact or an inbox item from the library, the inbox and artifact pages, and leaves a page its own Ctrl+K', {

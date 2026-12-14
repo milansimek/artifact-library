@@ -7,12 +7,27 @@ import { APP_VERSION } from './shared.js';
 /** Icons, the manifest, the bar color for light and dark (pwa.js keeps it with the page), the Home Screen name and
  *  pwa.js. crossorigin="use-credentials": browsers fetch a manifest without cookies unless told otherwise, so a server
  *  behind an access proxy that needs cookies would answer it with its login page and the app could not be installed. */
-export const appHead = (light: string, dark: string) => `<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/_artifact/icon.svg?v=${APP_VERSION}" type="image/svg+xml"><link rel="apple-touch-icon" href="/_artifact/apple-touch-icon.png?v=${APP_VERSION}"><link rel="manifest" href="/_artifact/manifest.webmanifest?v=${APP_VERSION}" crossorigin="use-credentials"><meta name="theme-color" content="${light}" media="(prefers-color-scheme: light)"><meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-title" content="Artifacts"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/_artifact/pwa.js?v=${APP_VERSION}" defer></script>`;
+export const appHead = (light: string, dark: string) => `<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" href="/_artifact/icon.svg?v=${APP_VERSION}" type="image/svg+xml"><link rel="apple-touch-icon" href="/_artifact/apple-touch-icon.png?v=${APP_VERSION}"><link rel="manifest" href="/_artifact/manifest.webmanifest?v=${APP_VERSION}" crossorigin="use-credentials"><meta name="theme-color" content="${light}" media="(prefers-color-scheme: light)" data-app><meta name="theme-color" content="${dark}" media="(prefers-color-scheme: dark)" data-app><meta name="apple-mobile-web-app-title" content="Artifacts"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/_artifact/pwa.js?v=${APP_VERSION}" defer></script>`;
 
 /** "Install app" for the top bars, driven by pwa.js: shown while the browser offers installing (Chrome, Edge, Android)
  *  or on iPhone and iPad, where it opens a hint (Share, then Add to Home Screen); hidden in the installed app. Each page
  *  styles it (icon-btn is the kit's icon button, which the inbox uses). */
 export const installHtml = `<div id="install" class="install" hidden><button type="button" class="icon-btn" title="Install app" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"></path></svg><span>Install app</span></button><p class="install-hint" role="status" hidden>To install the app, tap <b>Share</b>, then <b>Add to Home Screen</b>.</p></div>`;
+
+/** paintThemeColor() for pwa.js and the artifact toolbar (notice.js): the browser's bar, and the installed app's title
+ *  bar, takes the color of the page's top bar over its background, in the theme the page shows now: the system's, or
+ *  the one picked with the theme button (kit:theme). A page's own theme-color is left alone; one is added if missing. */
+export const themeColorJs = String.raw`const paintThemeColor = () => {
+    const rgba = value => { const n = (value.match(/[\d.]+/g) || []).map(Number); return value.startsWith('color(') ? n.map((x, i) => i < 3 ? x * 255 : x) : n; };
+    const alpha = c => c.length > 3 ? c[3] : c.length ? 1 : 0;
+    const ground = [document.body, document.documentElement].map(e => e && rgba(getComputedStyle(e).backgroundColor)).find(c => c && alpha(c) > 0) || [255, 255, 255];
+    const bar = rgba(getComputedStyle(document.querySelector('header') || document.body || document.documentElement).backgroundColor), a = alpha(bar);
+    const color = '#' + [0, 1, 2].map(i => Math.round((bar[i] || 0) * a + ground[i] * (1 - a)).toString(16).padStart(2, '0')).join('');
+    let metas = [...document.querySelectorAll('meta[name="theme-color"]')];
+    if (metas.some(meta => !meta.hasAttribute('data-app'))) return;
+    if (!metas.length) { const meta = document.createElement('meta'); meta.name = 'theme-color'; meta.setAttribute('data-app', ''); (document.head || document.documentElement).append(meta); metas = [meta]; }
+    metas.forEach(meta => { meta.content = color; });
+  };`;
 
 /** Served as /_artifact/pwa.js on the library, the inbox and the person picker. */
 export const pwaScript = String.raw`(() => {
@@ -22,16 +37,7 @@ export const pwaScript = String.raw`(() => {
   const standalone = matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)'), systemDark = matchMedia('(prefers-color-scheme: dark)');
   const installed = () => standalone.matches || navigator.standalone === true;
 
-  // The browser's bar (and the installed app's title bar) takes the color of the page's top bar over its background,
-  // in the theme the page shows now: the system's, or the one picked with the theme button (kit:theme).
-  const rgba = value => { const n = (value.match(/[\d.]+/g) || []).map(Number); return value.startsWith('color(') ? n.map((x, i) => i < 3 ? x * 255 : x) : n; };
-  const alpha = c => c.length > 3 ? c[3] : c.length ? 1 : 0;
-  function paintThemeColor() {
-    const ground = [document.body, document.documentElement].map(e => rgba(getComputedStyle(e).backgroundColor)).find(c => alpha(c) > 0) || [255, 255, 255];
-    const bar = rgba(getComputedStyle(document.querySelector('header') || document.body).backgroundColor), a = alpha(bar);
-    const color = '#' + [0, 1, 2].map(i => Math.round((bar[i] || 0) * a + ground[i] * (1 - a)).toString(16).padStart(2, '0')).join('');
-    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => { meta.content = color; });
-  }
+  ${themeColorJs}
   const repaint = () => requestAnimationFrame(paintThemeColor);
   document.addEventListener('kit:theme', repaint); systemDark.addEventListener('change', repaint); repaint();
 

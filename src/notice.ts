@@ -1,3 +1,5 @@
+import { themeColorJs } from './pwa.js';
+
 export const noticeScript = String.raw`(() => {
   const script = document.currentScript;
   if (!script || window.__artifactNotice) return;
@@ -89,9 +91,10 @@ export const noticeScript = String.raw`(() => {
   const systemDark=matchMedia('(prefers-color-scheme: dark)');
   function scheme(){const html=document.documentElement,theme=html.getAttribute('data-theme');if(theme==='dark'||theme==='light')return theme;
     const declared=getComputedStyle(html).colorScheme.split(' ').filter(word=>word==='light'||word==='dark');return declared.length===1?declared[0]:systemDark.matches?'dark':'light';}
-  function paintScheme(){host.setAttribute('data-scheme',scheme());}
+  ${themeColorJs}
+  function paintScheme(){host.setAttribute('data-scheme',scheme());requestAnimationFrame(paintThemeColor);}
   new MutationObserver(paintScheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class','style']});
-  systemDark.addEventListener('change',paintScheme);document.addEventListener('kit:theme',paintScheme);paintScheme();
+  systemDark.addEventListener('change',paintScheme);document.addEventListener('kit:theme',paintScheme);document.addEventListener('kit:style',paintScheme);paintScheme();
   // Pages can keep their own controls clear of the toolbar: --artifact-toolbar-space (px from the
   // viewport bottom to the toolbar's top) and --artifact-toolbar-width on <html>, an
   // 'artifact-toolbar' event on window, and window.artifactToolbar.hide(true|false) for full-screen views.

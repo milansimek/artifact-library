@@ -4,6 +4,11 @@ All notable changes to Artifact Library. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.22.2] - 2026-12-15
+
+### Fixed
+- **The app's title bar follows the theme on artifact pages too.** The artifact toolbar now colors the browser's bar (and the installed app's title bar) from the page's top bar, light or dark as the page shows it, and again when the reader switches the theme; before, artifact pages left the bar at the app's light color. A page that sets its own `theme-color` keeps it.
+
 ## [0.22.1] - 2026-12-14
 
 ### Fixed
