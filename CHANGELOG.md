@@ -4,6 +4,11 @@ All notable changes to Artifact Library. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.22.3] - 2026-12-15
+
+### Fixed
+- **Diagram group titles stay readable when groups are linked as a whole.** In a flowchart that links subgraphs to each other (`T1 --> T2`), Mermaid draws each group as a nested graph, and its box painted over the floating title badge, so titles looked faded with the group's border through them. Each title badge now sits in its own group's layer, above the box.
+
 ## [0.22.2] - 2026-12-15
 
 ### Fixed

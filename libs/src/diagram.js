@@ -462,8 +462,10 @@ function fixForeignObjects(svgEl, skipClusterLabels = false) {
 }
 
 // Elevate flowchart subgraph titles into Floating Pill badges straddling each cluster's top border.
-// Inserted into <g class="kit-cluster-pills"> right AFTER <g class="edgePaths"> so edges pass cleanly
-// underneath floating pill titles while edge labels and nodes remain above.
+// Each pill goes into a <g class="kit-cluster-pills"> right AFTER <g class="edgePaths"> of the g.root that holds
+// its cluster, so edges pass cleanly underneath while edge labels and nodes remain above. Mermaid draws a subgraph
+// linked as a whole (T1 --> T2) as a nested g.root inside the outer root's nodes, so its cluster box paints after
+// the outer root's layers: a pill in the outer root would sit under the box.
 function styleSubgraphPills(svgEl, cfg) {
   if (!svgEl || typeof svgEl.querySelectorAll !== "function" || cfg.look === "handDrawn") return;
 
@@ -481,8 +483,10 @@ function styleSubgraphPills(svgEl, cfg) {
     const h = parseFloat(rect.getAttribute("height") || "0");
     if (!(w > 0 && h > 0)) continue;
     const { x: tx, y: ty } = cumulativeTranslate(g, pillsHost);
+    const host = g.closest("g.root") || pillsHost;
+    const { x: lx, y: ly } = cumulativeTranslate(g, host);
     clusters.push({
-      g, rect, tx, ty,
+      g, rect, tx, ty, host, lx, ly,
       x, y, w, h,
       rootX: tx + x, rootY: ty + y, rootX2: tx + x + w, rootY2: ty + y + h,
     });
@@ -513,14 +517,16 @@ function styleSubgraphPills(svgEl, cfg) {
     } catch {}
   }
 
-  const pillsLayer = mkSvg("g", { class: "kit-cluster-pills" });
-  if (edgePaths && edgePaths.parentNode) {
-    edgePaths.parentNode.insertBefore(pillsLayer, edgePaths.nextSibling);
-  } else if (clustersGroup && clustersGroup.parentNode) {
-    clustersGroup.parentNode.insertBefore(pillsLayer, clustersGroup.nextSibling);
-  } else {
-    pillsHost.appendChild(pillsLayer);
-  }
+  const layers = new Map();
+  const layerFor = (host) => {
+    if (layers.has(host)) return layers.get(host);
+    const layer = mkSvg("g", { class: "kit-cluster-pills" });
+    const after = host.querySelector(":scope > g.edgePaths") || host.querySelector(":scope > g.clusters");
+    if (after) host.insertBefore(layer, after.nextSibling);
+    else host.appendChild(layer);
+    layers.set(host, layer);
+    return layer;
+  };
 
   const bounds = [];
 
@@ -607,8 +613,8 @@ function styleSubgraphPills(svgEl, cfg) {
       const pillY = y - pillH / 2;
       const pillR = Math.min(pillH / 2, 13);
 
-      const wrapperAttrs = c.tx || c.ty
-        ? { class: "kit-cluster-pill", transform: `translate(${c.tx.toFixed(2)}, ${c.ty.toFixed(2)})` }
+      const wrapperAttrs = c.lx || c.ly
+        ? { class: "kit-cluster-pill", transform: `translate(${c.lx.toFixed(2)}, ${c.ly.toFixed(2)})` }
         : { class: "kit-cluster-pill" };
       const wrapper = mkSvg("g", wrapperAttrs);
       const pillBg = mkSvg(
@@ -637,7 +643,7 @@ function styleSubgraphPills(svgEl, cfg) {
       );
       wrapper.appendChild(pillBg);
       wrapper.appendChild(lblG);
-      pillsLayer.appendChild(wrapper);
+      layerFor(c.host).appendChild(wrapper);
 
       bounds.push({
         x1: c.tx + pillX,
@@ -648,9 +654,6 @@ function styleSubgraphPills(svgEl, cfg) {
     }
   }
 
-  if (!pillsLayer.childNodes.length) {
-    pillsLayer.remove();
-  }
 
   const vbAttr = svgEl.getAttribute("viewBox");
   if (vbAttr && bounds.length) {

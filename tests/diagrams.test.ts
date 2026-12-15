@@ -638,3 +638,42 @@ test('sequenceDiagram trims placeholder y2=2000 actor lifelines so viewBox stays
     await browser.close();
   }
 });
+
+test('subgraphs linked as a whole keep their floating titles on top of their own box', {
+  skip: (!browserAvailable || !existsSync(path.join(root, 'libs/dist/diagram.js'))) && 'Chromium or libs/dist not available',
+}, async t => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'artifact-diagrams-pills-'));
+  const app = await buildApp({ dataDir, publicUrl: 'http://127.0.0.1', libsDir: path.join(root, 'libs/dist'), previews: false });
+  await app.listen({ host: '127.0.0.1', port: 0 });
+  const origin = `http://127.0.0.1:${(app.server.address() as { port: number }).port}`;
+  t.after(async () => { await app.close(); await rm(dataDir, { recursive: true, force: true }); });
+  const dir = path.join(dataDir, '_page');
+  await mkdir(dir, { recursive: true });
+  await cp(path.join(root, 'examples/reference/kit'), path.join(dir, 'kit'), { recursive: true });
+  // Mermaid draws a subgraph linked as a whole (T1 --> T2) as a nested graph inside the outer graph's nodes.
+  await writeFile(path.join(dir, 'index.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Groups</title><link rel="stylesheet" href="kit/kit.css"><script src="kit/kit.js" defer></script></head><body><main class="wrap section">
+  <div id="groups" data-diagram data-theme="arch"><script type="text/plain">flowchart TB
+  subgraph T1["T1 · Ads review"]
+    direction LR
+    A1["Draft"] --> A2["Review"]
+  end
+  subgraph T2["T2 · Content loop"]
+    direction LR
+    B1["Write"] --> B2["Publish"]
+  end
+  T1 --> T2</script></div>
+</main></body></html>`);
+  await new Client(origin).publish(dir, { slug: 'pill-test', title: 'Groups', description: 'Test', entry: 'index.html', notice: false, excludes: [] });
+
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.goto(`${origin}/artifacts/pill-test/`, { waitUntil: 'load' });
+  await page.waitForFunction(() => { const el = document.querySelector('#groups'); return el?.getAttribute('data-state') === 'ready' && !el.hasAttribute('data-drawing'); }, null, { timeout: 15000 });
+  const tops = await page.evaluate(() => [...document.querySelectorAll('#groups .kit-cluster-pill foreignObject > div')].map(div => {
+    const r = div.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { title: div.textContent!.trim(), onTop: Boolean(top && div.closest('.kit-cluster-pill')!.contains(top)) };
+  }));
+  assert.deepEqual(tops.sort((a, b) => a.title.localeCompare(b.title)), [{ title: 'T1 · Ads review', onTop: true }, { title: 'T2 · Content loop', onTop: true }]);
+});
